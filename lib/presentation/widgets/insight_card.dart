@@ -42,9 +42,19 @@ class InsightCard extends StatelessWidget {
           const SizedBox(height: 14),
           Text(description, style: const TextStyle(height: 1.5)),
           const SizedBox(height: 12),
-          Text(
-            label,
-            style: TextStyle(color: color, fontWeight: FontWeight.w600),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: .1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ],
       ),

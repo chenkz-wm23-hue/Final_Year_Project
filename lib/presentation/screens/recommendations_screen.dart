@@ -1,3 +1,4 @@
+import '../theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
 import '../state/expense_store.dart';
@@ -27,7 +28,7 @@ class RecommendationsScreen extends StatelessWidget {
           ...recommendations.map(
             (r) => InsightCard(
               icon: Icons.lightbulb_outline,
-              color: Colors.indigo,
+              color: appPrimary,
               title: r.title,
               description: r.description,
               label: r.label,

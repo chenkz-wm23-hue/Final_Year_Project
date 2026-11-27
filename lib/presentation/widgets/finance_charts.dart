@@ -1,3 +1,4 @@
+import '../theme/app_colors.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -21,7 +22,7 @@ class CashFlowChart extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         for (final row in [
-          (label: 'Received income', value: income, color: Colors.teal),
+          (label: 'Received income', value: income, color: appPrimary),
           (
             label: 'Recorded expenses',
             value: expense,
@@ -74,47 +75,65 @@ class BudgetChart extends StatelessWidget {
         ? Theme.of(context).colorScheme.error
         : ratio >= .8
         ? Colors.amber.shade800
-        : Colors.indigo;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Budget usage', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 18),
-        Center(
-          child: Semantics(
-            label: '${(ratio * 100).toStringAsFixed(0)} percent of budget used',
-            child: SizedBox.square(
-              dimension: 164,
-              child: CustomPaint(
-                painter: _BudgetRing(ratio.clamp(0, 1).toDouble(), color),
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        '${(ratio * 100).toStringAsFixed(0)}%',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
-                          color: color,
-                        ),
-                      ),
-                    ),
+        : appPrimary;
+    final ring = Semantics(
+      label: '${(ratio * 100).toStringAsFixed(0)} percent of budget used',
+      child: SizedBox.square(
+        dimension: 126,
+        child: CustomPaint(
+          painter: _BudgetRing(ratio.clamp(0, 1).toDouble(), color),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '${(ratio * 100).toStringAsFixed(0)}%',
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                    color: color,
                   ),
                 ),
               ),
             ),
           ),
         ),
-        const SizedBox(height: 18),
+      ),
+    );
+    final amounts = Column(
+      children: [
         _legend('Spent', money(spent), color),
         _legend(
           'Remaining',
           money(math.max(0, budget - spent)),
-          const Color(0xffdedcf4),
+          appTint,
         ),
         if (over) _legend('Over budget', money(spent - budget), color),
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Budget usage', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth >= 295 &&
+                MediaQuery.textScalerOf(context).scale(14) <= 19) {
+              return Row(
+                children: [
+                  ring,
+                  const SizedBox(width: 16),
+                  Expanded(child: amounts),
+                ],
+              );
+            }
+            return Column(
+              children: [ring, const SizedBox(height: 12), amounts],
+            );
+          },
+        ),
       ],
     );
   }
@@ -148,7 +167,7 @@ class _BudgetRing extends CustomPainter {
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 16;
-    canvas.drawOval(rect, paint..color = const Color(0xffdedcf4));
+    canvas.drawOval(rect, paint..color = appTint);
     if (fraction > 0) {
       canvas.drawArc(
         rect,

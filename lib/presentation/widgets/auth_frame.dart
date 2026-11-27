@@ -69,7 +69,7 @@ class AuthFrame extends StatelessWidget {
                       child: Text(
                         'Forgot Password?',
                         style: TextStyle(
-                          color: appIndigo,
+                          color: appPrimary,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -83,7 +83,7 @@ class AuthFrame extends StatelessWidget {
                     onPressed: onAction,
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(52),
-                      backgroundColor: appIndigo,
+                      backgroundColor: appPrimary,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -109,7 +109,7 @@ class AuthFrame extends StatelessWidget {
                         TextSpan(
                           text: link,
                           style: const TextStyle(
-                            color: appIndigo,
+                            color: appPrimary,
                             fontWeight: FontWeight.bold,
                           ),
                         ),

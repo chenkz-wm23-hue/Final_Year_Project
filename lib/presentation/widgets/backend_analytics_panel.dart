@@ -1,3 +1,4 @@
+import '../theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
 import '../../business_logic/backend_analytics_service.dart';
@@ -115,7 +116,7 @@ class _BackendAnalyticsPanelState extends State<BackendAnalyticsPanel> {
               _analyticsValue(
                 'Budget Limit',
                 formatMoney(budgetLimit),
-                Colors.indigo,
+                appPrimary,
               ),
               const SizedBox(height: 12),
               _analyticsValue(
@@ -127,7 +128,7 @@ class _BackendAnalyticsPanelState extends State<BackendAnalyticsPanel> {
               _analyticsValue(
                 'Remaining Budget',
                 formatMoney(remainingBudget),
-                remainingBudget < 0 ? Colors.red : Colors.green,
+                remainingBudget < 0 ? Colors.red : appPrimary,
               ),
               const SizedBox(height: 16),
               LinearProgressIndicator(
@@ -137,7 +138,7 @@ class _BackendAnalyticsPanelState extends State<BackendAnalyticsPanel> {
                     ? Colors.red
                     : percentageUsed >= 80
                     ? Colors.orange
-                    : Colors.green,
+                    : appPrimary,
               ),
               const SizedBox(height: 8),
               Text('${percentageUsed.toStringAsFixed(2)}% of budget used'),
@@ -150,7 +151,7 @@ class _BackendAnalyticsPanelState extends State<BackendAnalyticsPanel> {
                       ? Colors.red
                       : (status == 'warning' || status == 'full budget used')
                       ? Colors.orange
-                      : Colors.green,
+                      : appPrimary,
                 ),
               ),
             ],
@@ -200,7 +201,7 @@ class _BackendAnalyticsPanelState extends State<BackendAnalyticsPanel> {
                     child: _analyticsValue(
                       'Total Income',
                       formatMoney(summary['total_income']),
-                      Colors.teal,
+                      appPrimary,
                     ),
                   ),
                   Expanded(
@@ -216,7 +217,7 @@ class _BackendAnalyticsPanelState extends State<BackendAnalyticsPanel> {
               _analyticsValue(
                 'Overall Balance',
                 formatMoney(summary['balance']),
-                numberValue(summary['balance']) < 0 ? Colors.red : Colors.green,
+                numberValue(summary['balance']) < 0 ? Colors.red : appPrimary,
               ),
             ],
           ),
@@ -239,7 +240,7 @@ class _BackendAnalyticsPanelState extends State<BackendAnalyticsPanel> {
                 style: const TextStyle(
                   fontSize: 26,
                   fontWeight: FontWeight.bold,
-                  color: Colors.indigo,
+                  color: appPrimary,
                 ),
               ),
               const Text('Average expenditure per day this month'),
@@ -387,7 +388,7 @@ class _BackendAnalyticsPanelState extends State<BackendAnalyticsPanel> {
                   style: const TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.bold,
-                    color: Colors.indigo,
+                    color: appPrimary,
                   ),
                 ),
                 const Text('Predicted expenditure for the next month'),

@@ -102,6 +102,11 @@ class ExpenseStore extends ChangeNotifier {
   double get remaining => summary.remaining;
   double get ratio => summary.ratio;
   Map<String, double> get categoryTotals => summary.categoryTotals;
+  List<MapEntry<String, double>> get categoriesBySpending =>
+      categoryTotals.entries.toList()..sort((a, b) {
+        final byAmount = b.value.compareTo(a.value);
+        return byAmount == 0 ? a.key.compareTo(b.key) : byAmount;
+      });
   void changeMonth(int offset) {
     month = DateTime(month.year, month.month + offset);
     notifyListeners();

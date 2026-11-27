@@ -1,3 +1,5 @@
+import '../theme/app_colors.dart';
+
 import 'dart:math';
 import 'dart:ui' as ui;
 
@@ -195,7 +197,7 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> {
     setState(() => busy = true);
     try {
       final store = ExpenseScope.of(context);
-        store.transactions.requireIncome(date);
+      store.transactions.requireIncome(date);
       final repo = store.repository;
       if (repo is! ReceiptRepository) {
         throw StateError('Receipt storage unavailable');
@@ -259,10 +261,44 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> {
             if (!supported)
               const Text('Receipt scanning is available on Android and iOS.')
             else ...[
-              const Text(
-                'Take a clear photo of the receipt, including the total, or choose a receipt photo.',
-              ),
-              const SizedBox(height: 12),
+              if (photo == null) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 32,
+                    horizontal: 24,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: appGradient,
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: const Column(
+                    children: [
+                      Icon(
+                        Icons.document_scanner_outlined,
+                        size: 64,
+                        color: Colors.white,
+                      ),
+                      SizedBox(height: 16),
+                      Text(
+                        'Capture your receipt',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 25,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      SizedBox(height: 6),
+                      Text(
+                        'Include the merchant name and total in the photo.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -313,7 +349,7 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> {
                                 busy
                                     ? Icons.hourglass_top
                                     : Icons.receipt_long_outlined,
-                                color: Colors.indigo,
+                                color: appPrimary,
                               ),
                               const SizedBox(height: 8),
                               Text(

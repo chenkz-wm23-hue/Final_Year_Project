@@ -78,14 +78,18 @@ class _AppShellState extends State<AppShell> {
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
-                  color: appIndigo,
+                  color: appPrimary,
                 ),
               ),
             ),
             for (int i = 0; i < labels.length; i++)
               ListTile(
                 selected: selected == i,
-                selectedColor: appIndigo,
+                selectedColor: appPrimary,
+                selectedTileColor: appTint,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
                 leading: Icon(icons[i]),
                 title: Text(labels[i]),
                 onTap: () {
@@ -100,7 +104,7 @@ class _AppShellState extends State<AppShell> {
     body: SafeArea(child: pages[selected]),
     floatingActionButton: FloatingActionButton(
       tooltip: 'Add expense',
-      backgroundColor: appIndigo,
+      backgroundColor: appPrimary,
       foregroundColor: Colors.white,
       onPressed: () => Navigator.push(
         context,
@@ -123,15 +127,20 @@ class _AppShellState extends State<AppShell> {
         }
       },
       destinations: const [
-        NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
+        NavigationDestination(
+          icon: Icon(Icons.home_outlined),
+          selectedIcon: Icon(Icons.home_rounded),
+          label: 'Home',
+        ),
         NavigationDestination(
           icon: Icon(Icons.receipt_long_outlined),
+          selectedIcon: Icon(Icons.receipt_long),
           label: 'Expense',
         ),
         NavigationDestination(
           icon: CircleAvatar(
             radius: 24,
-            backgroundColor: appIndigo,
+            backgroundColor: appPrimary,
             child: Icon(Icons.photo_camera_outlined, color: Colors.white),
           ),
           label: 'Scan',
@@ -139,10 +148,12 @@ class _AppShellState extends State<AppShell> {
         ),
         NavigationDestination(
           icon: Icon(Icons.account_balance_wallet_outlined),
+          selectedIcon: Icon(Icons.account_balance_wallet),
           label: 'Budget',
         ),
         NavigationDestination(
           icon: Icon(Icons.person_outline),
+          selectedIcon: Icon(Icons.person),
           label: 'Profile',
         ),
       ],

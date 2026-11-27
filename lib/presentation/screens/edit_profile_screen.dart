@@ -48,31 +48,47 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
+            const SizedBox(height: 12),
             TextFormField(
               controller: name,
-              decoration: const InputDecoration(labelText: 'Full name'),
+              decoration: const InputDecoration(
+                labelText: 'Full name',
+                prefixIcon: Icon(Icons.person_outline),
+              ),
               validator: (v) =>
                   v == null || v.trim().isEmpty ? 'Enter your name' : null,
             ),
+            const SizedBox(height: 12),
             TextFormField(
               controller: email,
               readOnly: AuthScope.maybeOf(context) != null,
               keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(labelText: 'Email'),
+              decoration: const InputDecoration(
+                labelText: 'Email',
+                prefixIcon: Icon(Icons.mail_outline),
+              ),
               validator: (v) =>
                   RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
                       .hasMatch(v?.trim() ?? '')
                   ? null
                   : 'Enter a valid email',
             ),
+            const SizedBox(height: 12),
             TextFormField(
               controller: phone,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Phone number'),
+              decoration: const InputDecoration(
+                labelText: 'Phone number',
+                prefixIcon: Icon(Icons.phone_outlined),
+              ),
             ),
+            const SizedBox(height: 12),
             TextFormField(
               controller: address,
-              decoration: const InputDecoration(labelText: 'Address'),
+              decoration: const InputDecoration(
+                labelText: 'Address',
+                prefixIcon: Icon(Icons.location_on_outlined),
+              ),
             ),
             const SizedBox(height: 24),
             AsyncButton(

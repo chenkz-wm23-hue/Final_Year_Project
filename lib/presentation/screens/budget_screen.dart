@@ -9,7 +9,9 @@ import '../widgets/category_summary.dart';
 import '../widgets/async_button.dart';
 import '../widgets/saving_goal_dialog.dart';
 import '../widgets/finance_charts.dart';
+import '../widgets/finance_banner.dart';
 import '../widgets/budget_status_notice.dart';
+import '../widgets/monthly_savings_card.dart';
 
 class BudgetScreen extends StatefulWidget {
   const BudgetScreen({super.key});
@@ -109,32 +111,31 @@ class _BudgetScreenState extends State<BudgetScreen> {
       children: [
         const MonthSelector(),
         const SizedBox(height: 16),
+        FinanceBanner(
+          title: 'Monthly budget',
+          icon: Icons.account_balance_wallet_outlined,
+          value: store.budget > 0 ? money(store.budget) : 'Budget not set',
+          footer: Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: Theme.of(context).colorScheme.primary,
+              ),
+              icon: const Icon(Icons.tune, size: 18),
+              label: Text(store.budget > 0 ? 'Update Budget' : 'Set Budget'),
+              onPressed: () => editBudget(store),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
         AppCard(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Monthly budget'),
-              Text(
-                store.budget > 0 ? money(store.budget) : 'Budget not set',
-                style: const TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 20),
               BudgetChart(spent: store.expense, budget: store.budget),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               BudgetStatusNotice(spent: store.expense, budget: store.budget),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () => editBudget(store),
-                  child: Text(
-                    store.budget > 0 ? 'Update Budget' : 'Set Budget',
-                  ),
-                ),
-              ),
             ],
           ),
         ),
@@ -144,7 +145,13 @@ class _BudgetScreenState extends State<BudgetScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Saving goal'),
+                const Row(
+                  children: [
+                    Icon(Icons.savings_outlined),
+                    SizedBox(width: 8),
+                    Expanded(child: Text('Saving goal')),
+                  ],
+                ),
                 const SizedBox(height: 4),
                 Text(
                   goalName,
@@ -202,6 +209,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
           ),
         if (AuthScope.maybeOf(context)?.client.auth.currentUser != null)
           const SizedBox(height: 12),
+        const SizedBox(height: 16),
+        const MonthlySavingsCard(),
         const SizedBox(height: 24),
         const Text(
           'Category breakdown',
@@ -212,7 +221,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
             padding: EdgeInsets.all(20),
             child: Text('No expenses recorded this month.'),
           ),
-        ...store.categoryTotals.entries.map(
+        ...store.categoriesBySpending.map(
           (e) => CategorySummary(
             category: e.key,
             amount: e.value,

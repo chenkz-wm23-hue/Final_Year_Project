@@ -39,7 +39,7 @@ class TransactionTile extends StatelessWidget {
       style: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w800,
-        color: income ? const Color(0xFF1BB876) : const Color(0xFFF04D56),
+        color: income ? appPrimary : const Color(0xFFF04D56),
       ),
     ),
   );

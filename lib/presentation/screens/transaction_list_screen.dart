@@ -45,6 +45,7 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: FinanceBanner(
               title: widget.income! ? 'Monthly income' : 'Monthly expenses',
+              icon: widget.income! ? Icons.south_west : Icons.north_east,
               value: money(widget.income! ? store.income : store.expense),
               subtitle: store.monthLabel,
             ),
@@ -100,7 +101,18 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
               textAlign: TextAlign.center,
             ),
           ),
-        ...entries.map((e) => LiveTransactionTile(entry: e)),
+        for (final entry in entries)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: LiveTransactionTile(entry: entry),
+              ),
+            ),
+          ),
       ],
     );
   }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_colors.dart';
+
 import '../state/expense_store.dart';
 import '../screens/transaction_form_screen.dart';
 import '../screens/receipt_viewer_screen.dart';
@@ -14,6 +16,12 @@ class LiveTransactionTile extends StatelessWidget {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: CircleAvatar(
+        backgroundColor: entry.income
+            ? appTint
+            : const Color(0xffffe9dc),
+        foregroundColor: entry.income
+            ? appPrimary
+            : const Color(0xff924212),
         child: Icon(entry.income ? Icons.south_west : Icons.north_east),
       ),
       title: Text(entry.description),
@@ -25,7 +33,9 @@ class LiveTransactionTile extends StatelessWidget {
           Text(
             '${entry.income ? '+' : '-'}${money(entry.amount)}',
             style: TextStyle(
-              color: entry.income ? Colors.teal : Colors.deepOrange,
+              color: entry.income
+                  ? appPrimary
+                  : const Color(0xff924212),
               fontWeight: FontWeight.w600,
             ),
           ),

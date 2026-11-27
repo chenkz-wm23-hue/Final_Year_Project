@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/finance_banner.dart';
+
 import '../state/expense_store.dart';
 import '../widgets/app_card.dart';
 import '../widgets/income_history_card.dart';
+import '../widgets/monthly_savings_card.dart';
 import '../widgets/budget_status_notice.dart';
 import 'receipt_scan_screen.dart';
 import '../widgets/backend_analytics_panel.dart';
@@ -10,6 +13,7 @@ import '../widgets/month_selector.dart';
 import '../widgets/live_transaction_tile.dart';
 import '../widgets/category_summary.dart';
 import '../widgets/finance_charts.dart';
+import '../widgets/spending_trend_card.dart';
 import 'income_screen.dart';
 import 'transaction_form_screen.dart';
 import 'transactions_screen.dart';
@@ -28,70 +32,53 @@ class DashboardScreen extends StatelessWidget {
           'Hi, ${store.name}',
           style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
         ),
-        const Text('Your money at a glance'),
+        const SizedBox(height: 12),
         const MonthSelector(),
         const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xff7254f5), Color(0xff5141d7)],
-            ),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: DefaultTextStyle.merge(
-            style: const TextStyle(color: Colors.white),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Balance'),
-                Text(
-                  money(store.balance),
-                  style: const TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Wrap(
-                  spacing: 24,
-                  runSpacing: 12,
-                  children: [
-                    Text(
-                      'Income\n${money(store.income)}',
-                      style: const TextStyle(color: Color(0xffb9f6e5)),
-                    ),
-                    Text(
-                      'Expenses\n${money(store.expense)}',
-                      style: const TextStyle(color: Color(0xffffdbd0)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                if (store.savingPlan != null) ...[
-                  Text('Reserved for goal · ${money(store.monthlySavings)}'),
+        FinanceBanner(
+          title: 'Balance',
+          value: money(store.balance),
+          icon: Icons.account_balance_wallet_outlined,
+          footer: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 24,
+                runSpacing: 12,
+                children: [
                   Text(
-                    'Available after savings · ${money(store.availableAfterSavings)}',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    'Income\n${money(store.income)}',
+                    style: const TextStyle(color: Color(0xffe6e1ff)),
                   ),
-                  if (store.availableAfterSavings < 0)
-                    const Text(
-                      'Recorded income does not cover expenses and planned savings.',
-                    ),
-                  const SizedBox(height: 8),
+                  Text(
+                    'Expenses\n${money(store.expense)}',
+                    style: const TextStyle(color: Color(0xffffdbd0)),
+                  ),
                 ],
-                const Text(
-                  'Income minus expenses. Your budget is a spending limit, not income.',
+              ),
+              const SizedBox(height: 12),
+              if (store.savingPlan != null) ...[
+                Text('Reserved for goal · ${money(store.monthlySavings)}'),
+                Text(
+                  'Available after savings · ${money(store.availableAfterSavings)}',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                if (store.income == 0 && store.expense > 0) ...[
-                  const SizedBox(height: 8),
+                if (store.availableAfterSavings < 0)
                   const Text(
-                    'No received income recorded this month. Add income when you receive it.',
+                    'Recorded income does not cover expenses and planned savings.',
                   ),
-                ],
+                const SizedBox(height: 8),
               ],
-            ),
+              const Text(
+                'Income minus expenses. Your budget is a spending limit, not income.',
+              ),
+              if (store.income == 0 && store.expense > 0) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'No received income recorded this month. Add income when you receive it.',
+                ),
+              ],
+            ],
           ),
         ),
         const SizedBox(height: 16),
@@ -146,8 +133,6 @@ class DashboardScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        const IncomeHistoryCard(),
-        const SizedBox(height: 16),
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -177,6 +162,10 @@ class DashboardScreen extends StatelessWidget {
           child: CashFlowChart(income: store.income, expense: store.expense),
         ),
         const SizedBox(height: 20),
+        const SpendingTrendCard(),
+        const SizedBox(height: 16),
+        const IncomeHistoryCard(),
+        const SizedBox(height: 20),
         const Text(
           'Spending summary',
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
@@ -186,7 +175,7 @@ class DashboardScreen extends StatelessWidget {
             padding: EdgeInsets.all(16),
             child: Text('Add your first expense to see your spending summary.'),
           ),
-        ...store.categoryTotals.entries.map(
+        ...store.categoriesBySpending.map(
           (e) => CategorySummary(
             category: e.key,
             amount: e.value,
@@ -245,6 +234,8 @@ class DashboardScreen extends StatelessWidget {
           ],
         ),
         ...store.monthly.take(5).map((e) => LiveTransactionTile(entry: e)),
+        const SizedBox(height: 20),
+        const MonthlySavingsCard(),
         const SizedBox(height: 20),
         const BackendAnalyticsPanel(),
       ],

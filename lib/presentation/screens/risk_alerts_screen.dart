@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_colors.dart';
+
 import '../state/expense_store.dart';
 import '../widgets/month_selector.dart';
 import '../widgets/insight_card.dart';
@@ -26,7 +28,7 @@ class RiskAlertsScreen extends StatelessWidget {
           if (!store.insightsUnavailable && alerts.isEmpty)
             InsightCard(
               icon: Icons.check_circle_outline,
-              color: Colors.teal,
+              color: appPrimary,
               title: store.monthly.isEmpty
                   ? 'No activity this month'
                   : 'No spending alerts',

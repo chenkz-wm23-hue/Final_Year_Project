@@ -1,6 +1,13 @@
 import 'package:flutter/material.dart';
 
-const appIndigo = Color(0xFF5146E5);
-const appInk = Color(0xFF25263A);
-const appMuted = Color(0xFF85889B);
-const appCanvas = Color(0xFFF8F8FC);
+const appPrimary = Color(0xFF4841B9);
+const appInk = Color(0xFF20223A);
+const appMuted = Color(0xFF575D75);
+const appCanvas = Color(0xFFF5F6FB);
+const appLine = Color(0xFFDDE0EB);
+const appTint = Color(0xFFEBEAFF);
+const appGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [Color(0xFF292656), Color(0xFF483EAD), Color(0xFF5651BE)],
+);

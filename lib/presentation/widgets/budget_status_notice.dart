@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_colors.dart';
+
 import '../state/expense_store.dart';
 
 class BudgetStatusNotice extends StatelessWidget {
@@ -22,7 +24,7 @@ class BudgetStatusNotice extends StatelessWidget {
         ? Colors.red.shade800
         : warning
         ? Colors.amber.shade900
-        : Colors.teal.shade800;
+        : appPrimary;
     final text = exceeded
         ? '${money(spent - budget)} over budget. Review your expenses and reduce optional spending.'
         : spent == budget

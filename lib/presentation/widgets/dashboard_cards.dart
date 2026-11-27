@@ -9,7 +9,7 @@ class BalanceCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(20),
     decoration: BoxDecoration(
-      gradient: const LinearGradient(colors: [appIndigo, Color(0xFF665BEE)]),
+      gradient: const LinearGradient(colors: [appPrimary, Color(0xFF665BEE)]),
       borderRadius: BorderRadius.circular(16),
     ),
     child: const Column(
@@ -99,7 +99,7 @@ class BudgetProgress extends StatelessWidget {
             Spacer(),
             Text(
               '63%',
-              style: TextStyle(fontWeight: FontWeight.w800, color: appIndigo),
+              style: TextStyle(fontWeight: FontWeight.w800, color: appPrimary),
             ),
           ],
         ),
@@ -115,7 +115,7 @@ class BudgetProgress extends StatelessWidget {
             value: .63,
             minHeight: 8,
             backgroundColor: Color(0xFFE5E7EF),
-            color: Color(0xFF20BA7A),
+            color: appPrimary,
           ),
         ),
         SizedBox(height: 9),
@@ -155,7 +155,7 @@ class SpendingCard extends StatelessWidget {
               Legend('Food', '40%', 'RM 500.00', Color(0xFFF04D56)),
               Legend('Shopping', '25%', 'RM 312.50', Color(0xFFFF9F18)),
               Legend('Transport', '15%', 'RM 187.50', Color(0xFF4385E6)),
-              Legend('Others', '20%', 'RM 250.00', Color(0xFF35BF79)),
+              Legend('Others', '20%', 'RM 250.00', Color(0xFF8462B3)),
             ],
           ),
         ),
@@ -209,7 +209,7 @@ class DonutPainter extends CustomPainter {
       (0.4, const Color(0xFFF04D56)),
       (.25, const Color(0xFFFF9F18)),
       (.15, const Color(0xFF4385E6)),
-      (.2, const Color(0xFF35BF79)),
+      (.2, const Color(0xFF8462B3)),
     ]) {
       p.color = x.$2;
       final sweep = x.$1 * 6.283 - 0.055;
