@@ -56,18 +56,24 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
 
   Future<void> askToAutoAllocate() async {
     final incomeAmount = double.tryParse(income.text.trim());
-    if (incomeAmount == null || incomeAmount <= 0) {
+    if (incomeAmount == null ||
+        AccountSetup.validateMoney(income.text) != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Enter your monthly income first.')),
       );
       return;
     }
+    final spendingBudget = AccountSetup.suggestedBudget(incomeAmount);
+    final monthlySavings = AccountSetup.plannedSavings(
+      incomeAmount,
+      spendingBudget,
+    );
     final shouldAllocate = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Auto-allocate your budget?'),
         content: Text(
-          'Use an 80/20 plan? RM ${(incomeAmount * .8).toStringAsFixed(2)} will be your monthly spending budget and RM ${(incomeAmount * .2).toStringAsFixed(2)} will be reserved for savings.',
+          'Your monthly spending limit will be RM ${spendingBudget.toStringAsFixed(2)}. Add a savings goal to reserve RM ${monthlySavings.toStringAsFixed(2)} each month.',
         ),
         actions: [
           TextButton(
@@ -84,8 +90,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
     if (shouldAllocate == true && mounted) {
       setState(() {
         usingAutoAllocation = true;
-        budget.text = AccountSetup.suggestedBudget(incomeAmount)
-            .toStringAsFixed(2);
+        budget.text = spendingBudget.toStringAsFixed(2);
       });
     }
   }
@@ -189,16 +194,22 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        'Add a goal to see how long your monthly savings will take.',
+                        'Optional. Add a goal to reserve monthly savings and see how long it may take to reach.',
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: savingGoalName,
+                        maxLength: 150,
                         decoration: const InputDecoration(
                           labelText: 'Saving goal',
                           hintText: 'e.g. New laptop',
                           border: OutlineInputBorder(),
                         ),
+                        validator: (value) =>
+                            savingGoalAmount.text.trim().isNotEmpty &&
+                                (value ?? '').trim().isEmpty
+                            ? 'Enter a saving goal name'
+                            : null,
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
@@ -212,7 +223,8 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
                           border: OutlineInputBorder(),
                         ),
                         validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
+                          if ((value ?? '').trim().isEmpty &&
+                              savingGoalName.text.trim().isEmpty) {
                             return null;
                           }
                           return AccountSetup.validateMoney(value);
@@ -224,19 +236,27 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
                         Builder(
                           builder: (context) {
                             final incomeAmount =
-                                double.tryParse(income.text) ?? 0;
+                                AccountSetup.validateMoney(income.text) == null
+                                ? double.parse(income.text)
+                                : 0.0;
                             final budgetAmount =
-                                double.tryParse(budget.text) ?? 0;
+                                AccountSetup.validateMoney(budget.text) == null
+                                ? double.parse(budget.text)
+                                : 0.0;
                             final goalAmount =
                                 double.tryParse(savingGoalAmount.text) ?? 0;
+                            final monthly = AccountSetup.plannedSavings(
+                              incomeAmount,
+                              budgetAmount,
+                            );
                             final months = AccountSetup.monthsToReachGoal(
                               goalAmount: goalAmount,
-                              monthlySaving: incomeAmount - budgetAmount,
+                              monthlySaving: monthly,
                             );
                             return Text(
                               months == null
                                   ? 'Choose a positive goal and leave room for savings.'
-                                  : 'At RM ${(incomeAmount - budgetAmount).toStringAsFixed(2)} saved each month, you can reach this goal in about $months ${months == 1 ? 'month' : 'months'}.',
+                                  : 'At RM ${monthly.toStringAsFixed(2)} saved each month, you can reach this goal in about $months ${months == 1 ? 'month' : 'months'}.',
                             );
                           },
                         ),

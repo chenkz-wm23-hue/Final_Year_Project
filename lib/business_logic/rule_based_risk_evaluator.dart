@@ -6,16 +6,18 @@ class RuleBasedRiskEvaluator {
   const RuleBasedRiskEvaluator();
   List<RiskAlert> evaluate(DashboardSummary s) {
     final result = <RiskAlert>[];
-    if (s.ratio >= .8) {
+    if (s.budgetWarningReached) {
       result.add(
         RiskAlert(
-          title: s.ratio >= 1
+          title: s.remaining < 0
               ? 'Monthly budget exceeded'
+              : s.remaining == 0
+              ? 'Monthly budget fully used'
               : 'Approaching budget limit',
           description:
               'You have spent RM ${s.expense.toStringAsFixed(2)} of RM ${s.budget.toStringAsFixed(2)}.',
           label: '${(s.ratio * 100).toStringAsFixed(0)}% used',
-          severity: s.ratio >= 1 ? RiskSeverity.high : RiskSeverity.warning,
+          severity: s.remaining < 0 ? RiskSeverity.high : RiskSeverity.warning,
         ),
       );
     }

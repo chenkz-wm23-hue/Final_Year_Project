@@ -1,5 +1,7 @@
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
+import 'expense_validation.dart';
+
 const receiptCurrencies = [
   'MYR',
   'USD',
@@ -54,7 +56,9 @@ String? detectReceiptCurrency(String text) {
 }
 
 /// Prefer payable totals to subtotals, taxes, item prices and cash tendered.
-String? receiptTotal(List<String> lines) {
+String? receiptTotal(List<String> lines) => _receiptPayable(lines)?.amount;
+
+({String amount, String? currency})? _receiptPayable(List<String> lines) {
   final label = RegExp(
     r'^\s*((?:grand|final|net|rounded)\s+total|total\s+(?:payable|due|amount)|amount\s+(?:due|payable)|jumlah\s+(?:besar|bayaran|keseluruhan)|total|jumlah)\b',
     caseSensitive: false,
@@ -65,31 +69,51 @@ String? receiptTotal(List<String> lines) {
     r'(?:US|HK|NZ|[SAC])?\$|[£€¥₹฿₱]',
   ].join('|');
   final amountOnly = RegExp(
-    r'^\s*(?:\[\d+\]\s*)?[:=]?\s*(?:(?:' +
+    r'^\s*(?:\[\d+\]\s*)?[:=]?\s*(?:(' +
         currencyToken +
-        r')\s*)?[:=]?\s*((?:\d{1,3}(?:[.,]\d{3})+|\d+)[.,]\d{2})\s*(?:' +
-        currencyToken +
-        r')?\s*$',
+        r')\s*)?[:=]?\s*(\d{1,3}(?:[.,]\d{3})+|\d+)([.,]\d{2})?\s*(?:' +
+        '($currencyToken))?' +
+        r'\s*$',
+    caseSensitive: false,
+  );
+  final currencyOnly = RegExp(
+    '^[:=]?\\s*($currencyToken)?'
+    r'\s*[:=]?$',
     caseSensitive: false,
   );
   var bestRank = 0;
   final candidates = <String>{};
+  final currencies = <String>{};
   for (var i = 0; i < lines.length; i++) {
     final match = label.firstMatch(lines[i]);
     if (match == null) continue;
     var tail = lines[i].substring(match.end).trim();
-    if (RegExp(
-          r'^(?:[:=]?\s*(?:RM|MYR)?)$',
-          caseSensitive: false,
-        ).hasMatch(tail) &&
-        i + 1 < lines.length) {
-      tail = lines[i + 1];
+    final splitLabel = currencyOnly.firstMatch(tail);
+    if (splitLabel != null && i + 1 < lines.length) {
+      tail = lines[i + 1].trim();
     }
-    final token = amountOnly.firstMatch(tail)?.group(1);
-    if (token == null) continue;
-    final cents = token.length - 3;
-    final whole = token.substring(0, cents).replaceAll(RegExp('[.,]'), '');
-    final raw = '$whole.${token.substring(cents + 1)}';
+    final value = amountOnly.firstMatch(tail);
+    if (value == null) continue;
+    final rowCurrencies = <String>{};
+    for (final marker in [
+      splitLabel?.group(1),
+      value.group(1),
+      value.group(4),
+    ].nonNulls) {
+      final upper = marker.toUpperCase();
+      final code = ['RM', '(RM)', 'MYR'].contains(upper)
+          ? 'MYR'
+          : detectReceiptCurrency(upper);
+      if (code != null) rowCurrencies.add(code);
+    }
+    final cents = value.group(3);
+    if (cents == null &&
+        !rowCurrencies.contains('JPY') &&
+        !rowCurrencies.contains('¥')) {
+      continue;
+    }
+    final whole = value.group(2)!.replaceAll(RegExp('[.,]'), '');
+    final raw = '$whole.${cents?.substring(1) ?? '00'}';
     if (double.parse(raw) <= 0) {
       continue;
     }
@@ -97,14 +121,125 @@ String? receiptTotal(List<String> lines) {
     if (rank < bestRank) continue;
     if (rank > bestRank) {
       candidates.clear();
+      currencies.clear();
       bestRank = rank;
     }
     candidates.add(raw);
+    currencies.addAll(rowCurrencies);
   }
-  return candidates.length == 1 ? candidates.single : null;
+  if (candidates.length != 1) return null;
+  if (currencies.length > 1) {
+    // A plain symbol adds no ambiguity when a specific code is also printed.
+    if (currencies.any(_dollarCurrencies.contains)) currencies.remove(r'$');
+    if (currencies.contains('JPY') || currencies.contains('CNY')) {
+      currencies.remove('¥');
+    }
+  }
+  return (
+    amount: candidates.single,
+    currency: currencies.length > 1 ? '?' : currencies.firstOrNull,
+  );
 }
 
-Future<({String? total, String? foreignCurrency, List<String> lines})>
+const _dollarCurrencies = {'USD', 'SGD', 'AUD', 'CAD', 'NZD', 'HKD'};
+
+String? receiptCurrencyForTotal(List<String> lines) =>
+    _currencyForPayable(lines, _receiptPayable(lines)?.currency);
+
+String? _currencyForPayable(List<String> lines, String? payableCurrency) {
+  if (payableCurrency == 'MYR') return null;
+  if (payableCurrency != null &&
+      payableCurrency != r'$' &&
+      payableCurrency != '¥') {
+    return payableCurrency;
+  }
+  final referenceCurrencyLine = RegExp(
+    r'\b(?:(?:exchange|conversion|fx)\s+rates?|equivalent)\b',
+    caseSensitive: false,
+  );
+  final context = detectReceiptCurrency(
+    lines.where((line) => !referenceCurrencyLine.hasMatch(line)).join('\n'),
+  );
+  return switch (payableCurrency) {
+    r'$' => _dollarCurrencies.contains(context) ? context : r'$',
+    '¥' => context == 'JPY' || context == 'CNY' ? context : '¥',
+    _ => context,
+  };
+}
+
+/// Suggest a date only when the calendar date and numeric order are clear.
+DateTime? receiptPurchaseDate(List<String> lines, {DateTime? now}) {
+  final date = _printedReceiptDate(lines);
+  return date != null && !isFutureExpenseDate(date, now: now) ? date : null;
+}
+
+DateTime? _printedReceiptDate(List<String> lines) {
+  final numeric = RegExp(
+    r'(?<!\d)(\d{1,4})\s*([/.-])\s*(\d{1,2})\s*\2\s*(\d{2,4})(?!\d)',
+  );
+  final purchaseLabel = RegExp(
+    r'^\s*(?:(?:transaction|purchase|receipt|invoice)\s+date|date\b|tarikh\b)',
+    caseSensitive: false,
+  );
+  final unrelatedLabel = RegExp(
+    r'\b(?:exp(?:iry|iration)?|valid|due|return by|printed)\b',
+    caseSensitive: false,
+  );
+  final labelled = <DateTime?>{};
+  final unlabelled = <DateTime?>{};
+  for (var i = 0; i < lines.length; i++) {
+    final line = lines[i];
+    if (unrelatedLabel.hasMatch(line)) continue;
+    final hasLabel =
+        purchaseLabel.hasMatch(line) ||
+        (i > 0 &&
+            purchaseLabel.hasMatch(lines[i - 1]) &&
+            !numeric.hasMatch(lines[i - 1]));
+    final candidates = hasLabel ? labelled : unlabelled;
+    for (final match in numeric.allMatches(line)) {
+      final first = int.parse(match[1]!);
+      final middle = int.parse(match[3]!);
+      final last = int.parse(match[4]!);
+      int year, month, day;
+      if (match[1]!.length == 4) {
+        year = first;
+        month = middle;
+        day = last;
+      } else if (match[1]!.length <= 2 &&
+          (match[4]!.length == 4 || match[4]!.length == 2) &&
+          (first > 12 || middle > 12 || first == middle)) {
+        year = match[4]!.length == 2 ? 2000 + last : last;
+        month = first > 12 ? middle : first;
+        day = first > 12 ? first : middle;
+      } else {
+        candidates.add(null);
+        continue;
+      }
+      final date = DateTime(year, month, day);
+      candidates.add(
+        year >= 2000 &&
+                year <= 2100 &&
+                date.year == year &&
+                date.month == month &&
+                date.day == day
+            ? date
+            : null,
+      );
+    }
+  }
+  final choices = labelled.isNotEmpty ? labelled : unlabelled;
+  return choices.length == 1 ? choices.single : null;
+}
+
+Future<
+  ({
+    String? total,
+    String? foreignCurrency,
+    List<String> lines,
+    DateTime? date,
+    bool futureDate,
+  })
+>
 readReceipt(String path) async {
   final recognizer = TextRecognizer();
   try {
@@ -141,12 +276,15 @@ readReceipt(String path) async {
       current.add(line);
     }
     if (current.isNotEmpty) finishRow();
-    final text = result.text.toUpperCase();
-    final currency = detectReceiptCurrency(text);
+    final payable = _receiptPayable(rows);
+    final printedDate = _printedReceiptDate(rows);
+    final future = printedDate != null && isFutureExpenseDate(printedDate);
     return (
-      total: receiptTotal(rows) ?? _confirmedCardTotal(lines),
-      foreignCurrency: currency,
+      total: payable?.amount ?? _confirmedCardTotal(lines),
+      foreignCurrency: _currencyForPayable(rows, payable?.currency),
       lines: rows,
+      date: future ? null : printedDate,
+      futureDate: future,
     );
   } finally {
     await recognizer.close();

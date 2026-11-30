@@ -1,8 +1,10 @@
 import '../theme/app_colors.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../business_logic/dashboard_calculation.dart';
 import '../state/expense_store.dart';
 
 /// Both bars share a zero baseline and the same scale for the selected month.
@@ -73,7 +75,7 @@ class BudgetChart extends StatelessWidget {
     final over = spent > budget;
     final color = over
         ? Theme.of(context).colorScheme.error
-        : ratio >= .8
+        : isBudgetWarningReached(spent: spent, budget: budget)
         ? Colors.amber.shade800
         : appPrimary;
     final ring = Semantics(
@@ -104,11 +106,7 @@ class BudgetChart extends StatelessWidget {
     final amounts = Column(
       children: [
         _legend('Spent', money(spent), color),
-        _legend(
-          'Remaining',
-          money(math.max(0, budget - spent)),
-          appTint,
-        ),
+        _legend('Remaining', money(math.max(0, budget - spent)), appTint),
         if (over) _legend('Over budget', money(spent - budget), color),
       ],
     );

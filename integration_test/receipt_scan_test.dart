@@ -30,15 +30,23 @@ Future<String> receiptImage(
   String total, {
   String currency = 'RM',
   String merchant = 'KFC',
+  String? printedDate,
+  String? footer,
 }) async {
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder)..drawColor(Colors.white, BlendMode.src);
-  final lines = [merchant, 'Subtotal 10.00', 'FINAL'];
+  final lines = [
+    merchant,
+    'Date: ${printedDate ?? DateTime.now().toIso8601String().split('T').first}',
+    'Subtotal 10.00',
+    'FINAL',
+  ];
   var y = 35.0;
   for (final line in [
     ...lines,
     'GRAND TOTAL $currency $total',
     'Cash paid 100.00',
+    ?footer,
   ]) {
     final painter = TextPainter(
       text: TextSpan(
@@ -52,7 +60,7 @@ Future<String> receiptImage(
     y += 70;
   }
   final picture = recorder.endRecording();
-  final image = await picture.toImage(760, 450);
+  final image = await picture.toImage(760, footer == null ? 510 : 575);
   final png = await image.toByteData(format: ui.ImageByteFormat.png);
   final file = File('${dir.path}/$total.png');
   await file.writeAsBytes(png!.buffer.asUint8List());

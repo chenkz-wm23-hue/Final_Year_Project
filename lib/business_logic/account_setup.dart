@@ -1,9 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/repositories/expense_repository.dart';
-import '../data/repositories/saving_repository.dart';
 import '../data/repositories/setup_income_repository.dart';
-import 'budget_management.dart';
 
 /// Preferences only: metadata is never used as an authorization decision.
 class AccountSetup {
@@ -45,8 +43,7 @@ class AccountSetup {
     return null;
   }
 
-  /// The automatic plan keeps 80% of expected income available for spending
-  /// and reserves the remaining 20% for a saving goal.
+  /// The automatic plan sets the spending budget to 80% of expected income.
   static double suggestedBudget(double income) =>
       (income * .8 * 100).roundToDouble() / 100;
 
@@ -54,9 +51,23 @@ class AccountSetup {
     required double goalAmount,
     required double monthlySaving,
   }) {
-    if (goalAmount <= 0 || monthlySaving <= 0) return null;
-    return (goalAmount / monthlySaving).ceil();
+    if (!goalAmount.isFinite ||
+        !monthlySaving.isFinite ||
+        goalAmount <= 0 ||
+        monthlySaving <= 0 ||
+        goalAmount > 9999999999.99 ||
+        monthlySaving > 9999999999.99) {
+      return null;
+    }
+    final target = (goalAmount * 100).round();
+    final monthly = (monthlySaving * 100).round();
+    return target == 0 || monthly == 0
+        ? null
+        : (target + monthly - 1) ~/ monthly;
   }
+
+  static double plannedSavings(double income, double budget) =>
+      ((income * 100).round() - (budget * 100).round()) / 100;
 
   Future<void> complete(
     ExpenseRepository repository,
@@ -72,45 +83,43 @@ class AccountSetup {
     }
     final user = client.auth.currentUser;
     if (user == null) throw StateError('Please log in again');
-    // Upsert is safe to retry if the metadata request subsequently fails.
-    await BudgetManagement(repository).save(month, double.parse(budget.trim()));
-    if (repository is SetupIncomeRepository) {
-      await (repository as SetupIncomeRepository).recordSetupIncome(
-        double.parse(income.trim()),
-        month,
+    if (repository is! SetupIncomeRepository) {
+      throw StateError('Account setup is unavailable');
+    }
+    final incomeAmount = double.parse(income.trim());
+    final limit = double.parse(budget.trim());
+    final name = savingGoalName?.trim() ?? '';
+    final targetText = savingGoalAmount?.trim() ?? '';
+    final hasGoal = name.isNotEmpty || targetText.isNotEmpty;
+    final monthly = plannedSavings(incomeAmount, limit);
+    if (hasGoal &&
+        (name.isEmpty ||
+            name.length > 150 ||
+            validateMoney(targetText) != null ||
+            monthly <= 0)) {
+      throw ArgumentError(
+        'Enter a goal name, a positive amount, and leave room for monthly savings.',
       );
     }
+    final target = hasGoal ? double.parse(targetText) : null;
+    await (repository as SetupIncomeRepository).saveAccountSetup(
+      month: month,
+      income: incomeAmount,
+      budget: limit,
+      goalName: hasGoal ? name : null,
+      goalAmount: target,
+    );
     if (client.auth.currentUser?.id != user.id) {
       throw StateError('Account changed');
     }
-    if (savingGoalName != null &&
-        savingGoalName.trim().isNotEmpty &&
-        savingGoalAmount != null &&
-        savingGoalAmount.trim().isNotEmpty &&
-        repository is SavingRepository) {
-      final monthly = double.parse(income.trim()) - double.parse(budget.trim());
-      if (validateMoney(savingGoalAmount) != null || monthly <= 0) {
-        throw ArgumentError(
-          'Enter a positive goal and leave room for monthly savings',
-        );
-      }
-      await (repository as SavingRepository).saveSavingGoal(
-        savingGoalName.trim(),
-        double.parse(savingGoalAmount),
-        monthly,
-      );
-    }
+    // Auth metadata can be retried after the atomic financial save.
     await client.auth.updateUser(
       UserAttributes(
         data: {
-          'expected_monthly_income': double.parse(income.trim()),
-          if (savingGoalName != null && savingGoalName.trim().isNotEmpty)
-            'saving_goal_name': savingGoalName.trim(),
-          if (savingGoalAmount != null && savingGoalAmount.trim().isNotEmpty)
-            'saving_goal_amount': double.parse(savingGoalAmount.trim()),
-          if (savingGoalName != null && savingGoalName.trim().isNotEmpty)
-            'monthly_saving_amount':
-                double.parse(income.trim()) - double.parse(budget.trim()),
+          'expected_monthly_income': incomeAmount,
+          if (hasGoal) 'saving_goal_name': name,
+          if (hasGoal) 'saving_goal_amount': target,
+          if (hasGoal) 'monthly_saving_amount': monthly,
           'onboarding_required': false,
           'onboarding_completed': true,
           'onboarding_skipped': false,

@@ -164,7 +164,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 Text('Planned savings: ${money(monthlySaving)} per month'),
                 if (store.savingPlan case final plan?) ...[
                   Text(
-                    'Allocated to goal: ${money(plan.allocated)} / ${money(plan.target)}',
+                    'Scheduled toward goal: ${money(plan.allocated)} / ${money(plan.target)}',
                   ),
                   const SizedBox(height: 8),
                   LinearProgressIndicator(
@@ -172,13 +172,17 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text('Reserved this month: ${money(store.monthlySavings)}'),
+                  if (store.monthlySavings < store.plannedMonthlySavings)
+                    Text(
+                      'Planned this month: ${money(store.plannedMonthlySavings)}. The recorded balance limits the amount reserved.',
+                    ),
                   Text(
                     'Available after savings: ${money(store.availableAfterSavings)}',
                   ),
                   Text(
                     plan.remaining == 0
-                        ? 'Your planned savings have reached the goal.'
-                        : '${plan.monthsRemaining} more monthly allocations to reach your goal.',
+                        ? 'Your schedule covers the goal target.'
+                        : '${plan.monthsRemaining} more monthly allocations are planned.',
                   ),
                   const Text(
                     'Savings are reserved in this app; no money is transferred from your bank.',

@@ -48,15 +48,33 @@ class ProfileScreen extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.info_outline),
                 title: const Text('About this app'),
-                onTap: () => showAboutDialog(
+                onTap: () => showDialog<void>(
                   context: context,
-                  applicationName: 'Smart Expense Tracker',
-                  applicationVersion: '1.0',
-                  children: [
-                    const Text(
+                  builder: (context) => AlertDialog(
+                    scrollable: true,
+                    title: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Smart Expense Tracker'),
+                        Text(
+                          '1.0',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
+                    content: const Text(
                       'Track income, spending and monthly budgets. When signed in, your records are saved to your Supabase account.',
                     ),
-                  ],
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: Text(
+                          MaterialLocalizations.of(context).closeButtonLabel,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               ListTile(

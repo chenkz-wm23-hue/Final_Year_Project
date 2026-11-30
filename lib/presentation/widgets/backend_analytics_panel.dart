@@ -1,7 +1,9 @@
 import '../theme/app_colors.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../business_logic/backend_analytics_service.dart';
+import '../../business_logic/dashboard_calculation.dart';
 import '../state/auth_scope.dart';
 import '../state/expense_store.dart';
 import 'app_card.dart';
@@ -86,11 +88,16 @@ class _BackendAnalyticsPanelState extends State<BackendAnalyticsPanel> {
         ? store.expense / budgetLimit * 100
         : 0.0;
     final remainingBudget = store.remaining;
-    final status = store.expense > budgetLimit
+    final exceeded = store.expense > budgetLimit;
+    final warning = isBudgetWarningReached(
+      spent: store.expense,
+      budget: budgetLimit,
+    );
+    final status = exceeded
         ? 'exceeded'
         : store.expense == budgetLimit
         ? 'full budget used'
-        : percentageUsed >= 80
+        : warning
         ? 'warning'
         : 'within budget';
     return Column(
@@ -134,9 +141,9 @@ class _BackendAnalyticsPanelState extends State<BackendAnalyticsPanel> {
               LinearProgressIndicator(
                 value: (percentageUsed / 100).clamp(0.0, 1.0).toDouble(),
                 minHeight: 9,
-                color: percentageUsed > 100
+                color: exceeded
                     ? Colors.red
-                    : percentageUsed >= 80
+                    : warning
                     ? Colors.orange
                     : appPrimary,
               ),

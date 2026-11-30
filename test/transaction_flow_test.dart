@@ -32,16 +32,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(store.expense, 69.5);
       expect(store.entries.last.category, 'Food');
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
       final row = find.ancestor(
         of: find.text('KFC lunch test'),
         matching: find.byType(ListTile),
       );
-      await tester.tap(
-        find.descendant(
-          of: row,
-          matching: find.byType(PopupMenuButton<String>),
-        ),
+      final actions = find.descendant(
+        of: row,
+        matching: find.byType(PopupMenuButton<String>),
       );
+      await tester.ensureVisible(actions);
+      await tester.tap(actions);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();

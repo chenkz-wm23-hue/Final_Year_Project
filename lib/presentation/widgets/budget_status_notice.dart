@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
-
+import '../../business_logic/dashboard_calculation.dart';
 import '../state/expense_store.dart';
+import '../theme/app_colors.dart';
 
 class BudgetStatusNotice extends StatelessWidget {
   const BudgetStatusNotice({
@@ -19,7 +19,7 @@ class BudgetStatusNotice extends StatelessWidget {
       );
     }
     final exceeded = spent > budget;
-    final warning = budget > 0 && spent >= budget * .8;
+    final warning = isBudgetWarningReached(spent: spent, budget: budget);
     final color = exceeded
         ? Colors.red.shade800
         : warning

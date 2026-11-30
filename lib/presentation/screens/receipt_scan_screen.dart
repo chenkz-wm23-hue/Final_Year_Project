@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../business_logic/account_setup.dart';
+import '../../business_logic/expense_validation.dart';
 import '../../business_logic/receipt_reader.dart';
 import '../../business_logic/receipt_exchange.dart';
 import '../state/expense_store.dart';
@@ -41,7 +42,10 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> {
   bool busy = false;
   String category = 'Others';
   String categoryGuidance = 'Check or change the category before saving.';
-  late DateTime date = DateTime.now();
+  DateTime? date;
+  bool suggestedDate = false;
+  bool scannedFutureDate = false;
+  bool dateMissing = false;
   bool get supported =>
       !kIsWeb &&
       [
@@ -118,7 +122,10 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> {
         description.text = 'Receipt expense';
         category = 'Others';
         categoryGuidance = 'Check or change the category before saving.';
-        date = DateTime.now();
+        date = null;
+        suggestedDate = false;
+        scannedFutureDate = false;
+        dateMissing = false;
       });
       final receipt = await readReceipt(file.path);
       final total = receipt.total;
@@ -126,6 +133,9 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> {
       final suggested = ExpenseScope.of(context)
           .receiptCategorySuggestion(receipt.lines);
       setState(() {
+        date = receipt.date;
+        suggestedDate = receipt.date != null;
+        scannedFutureDate = receipt.futureDate;
         printedTotal = total;
         merchant.text = suggestReceiptMerchant(receipt.lines);
         category = expenseCategories.contains(suggested.category)
@@ -193,23 +203,29 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> {
   }
 
   Future<void> save() async {
-    if (busy || !form.currentState!.validate()) return;
+    if (busy) return;
+    final expenseDate = date;
+    if (expenseDate == null) setState(() => dateMissing = true);
+    if (!form.currentState!.validate() || expenseDate == null) return;
     setState(() => busy = true);
     try {
       final store = ExpenseScope.of(context);
-      store.transactions.requireIncome(date);
+      validateExpenseDate(expenseDate);
       final repo = store.repository;
       if (repo is! ReceiptRepository) {
         throw StateError('Receipt storage unavailable');
       }
       final receiptRepo = repo as ReceiptRepository;
       final value = double.parse(amount.text.trim());
-      final candidates = await receiptRepo.receiptCandidates(date, value);
+      final candidates = await receiptRepo.receiptCandidates(
+        expenseDate,
+        value,
+      );
       if (!mounted) return;
       final matches = possibleReceiptDuplicates(
         candidates,
         merchant: merchant.text.trim(),
-        date: date,
+        date: expenseDate,
         amount: value,
         receiptPath: receiptPath,
       );
@@ -223,7 +239,7 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> {
       await store.save(
         description: description.text.trim(),
         amount: double.parse(amount.text.trim()),
-        date: date,
+        date: expenseDate,
         category: category,
         income: false,
         receiptPath: receiptPath,
@@ -499,19 +515,40 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> {
                       ),
                       ListTile(
                         title: const Text('Expense date'),
-                        subtitle: Text(dateLabel(date)),
+                        subtitle: Text(
+                          scannedFutureDate
+                              ? ExpenseValidationException.message
+                              : date == null
+                              ? 'Choose the purchase date on your receipt'
+                              : '${dateLabel(date!)}${suggestedDate ? ' · Check scanned date' : ''}',
+                          style: dateMissing || scannedFutureDate
+                              ? TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                )
+                              : null,
+                        ),
                         trailing: const Icon(Icons.calendar_today),
                         onTap: busy
                             ? null
                             : () async {
+                                final today = expenseToday();
                                 final value = await showDatePicker(
                                   context: context,
-                                  initialDate: date,
+                                  initialDate:
+                                      date != null &&
+                                          !isFutureExpenseDate(date!)
+                                      ? date
+                                      : today,
                                   firstDate: DateTime(2000),
-                                  lastDate: DateTime(2100),
+                                  lastDate: today,
                                 );
                                 if (mounted && value != null) {
-                                  setState(() => date = value);
+                                  setState(() {
+                                    date = value;
+                                    suggestedDate = false;
+                                    scannedFutureDate = false;
+                                    dateMissing = false;
+                                  });
                                 }
                               },
                       ),

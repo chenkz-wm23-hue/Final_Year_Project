@@ -94,6 +94,33 @@ void main() {
     }
   }
 
+  testWidgets('About this app shows a Close button as its only action', (
+    tester,
+  ) async {
+    final store = ExpenseStore();
+    addTearDown(store.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (_, child) => ExpenseScope(store: store, child: child!),
+        home: const Scaffold(body: ProfileScreen()),
+      ),
+    );
+
+    await tester.tap(find.text('About this app'));
+    await tester.pumpAndSettle();
+    final dialog = find.byType(AlertDialog);
+    expect(find.text('Smart Expense Tracker'), findsOneWidget);
+    expect(find.text('1.0'), findsOneWidget);
+    expect(find.textContaining('Track income, spending'), findsOneWidget);
+    expect(tester.widget<AlertDialog>(dialog).actions, hasLength(1));
+    expect(find.text('View licenses'), findsNothing);
+
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+    expect(find.text('About this app'), findsOneWidget);
+  });
+
   testWidgets('all shell destinations fit a narrow phone with large text', (
     tester,
   ) async {

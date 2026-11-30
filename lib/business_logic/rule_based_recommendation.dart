@@ -19,7 +19,7 @@ class RuleBasedRecommendation {
         );
       }
     }
-    if (s.ratio >= .8) {
+    if (s.budgetWarningReached) {
       result.add(
         Recommendation(
           title: s.ratio >= 1

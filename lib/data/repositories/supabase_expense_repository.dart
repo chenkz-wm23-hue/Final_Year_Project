@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'receipt_repository.dart';
 import 'setup_income_repository.dart';
+import 'sample_expense_repository.dart';
 import 'saving_repository.dart';
 import '../models/saving_plan.dart';
 
@@ -24,10 +25,61 @@ class SupabaseExpenseRepository
         InsightRepository,
         ReceiptRepository,
         SavingRepository,
+        SampleExpenseRepository,
         SetupIncomeRepository {
   SupabaseExpenseRepository(this.client, this.userId);
   final SupabaseClient client;
   final String userId;
+
+  @override
+  Future<void> saveAccountSetup({
+    required DateTime month,
+    required double income,
+    required double budget,
+    String? goalName,
+    double? goalAmount,
+  }) async {
+    _checkSession();
+    await client
+        .rpc(
+          'save_account_setup',
+          params: {
+            'p_month': _date(DateTime(month.year, month.month)),
+            'p_income': income,
+            'p_budget': budget,
+            'p_goal_name': goalName,
+            'p_goal_amount': goalAmount,
+          },
+        )
+        .timeout(const Duration(seconds: 30));
+    await load();
+  }
+
+  @override
+  Future<void> generateSampleExpenses() async {
+    _checkSession();
+    final rows = await client
+        .rpc<List<dynamic>>('generate_sample_expenses')
+        .timeout(const Duration(seconds: 30));
+    _checkSession();
+    _entries = [
+      ..._entries.where((entry) => !entry.isSample),
+      ...rows.map((row) => _transaction(row as Map<String, dynamic>)),
+    ];
+    await refreshInsights();
+  }
+
+  @override
+  Future<void> clearSampleExpenses() async {
+    _checkSession();
+    await client
+        .rpc('clear_sample_expenses')
+        .timeout(const Duration(seconds: 30));
+    _checkSession();
+    _entries = _entries.where((entry) => !entry.isSample).toList();
+    await refreshInsights();
+  }
+
   @override
   Future<void> recordSetupIncome(double amount, DateTime month) async {
     _checkSession();
@@ -278,6 +330,7 @@ class SupabaseExpenseRepository
     amount: (row['amount'] as num).toDouble(),
     date: DateTime.parse(row['transaction_date'] as String),
     income: row['transaction_type'] == 'income',
+    isSample: row['is_sample'] == true,
     receiptPath: row['receipt_path'] as String?,
     merchant: row['receipt_merchant'] as String?,
   );

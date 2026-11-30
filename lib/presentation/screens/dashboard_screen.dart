@@ -63,9 +63,9 @@ class DashboardScreen extends StatelessWidget {
                   'Available after savings · ${money(store.availableAfterSavings)}',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                if (store.availableAfterSavings < 0)
+                if (store.monthlySavings < store.plannedMonthlySavings)
                   const Text(
-                    'Recorded income does not cover expenses and planned savings.',
+                    'The recorded balance covers only part or none of the planned savings.',
                   ),
                 const SizedBox(height: 8),
               ],

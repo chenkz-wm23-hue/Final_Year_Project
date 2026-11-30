@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/repositories/expense_repository.dart';
 import '../../data/repositories/saving_repository.dart';
+import '../../data/repositories/sample_expense_repository.dart';
 import '../../data/models/saving_plan.dart';
 import '../../data/repositories/insight_repository.dart';
 import '../../data/repositories/in_memory_expense_repository.dart';
@@ -49,6 +50,22 @@ class ExpenseStore extends ChangeNotifier {
   final riskService = const RuleBasedRiskEvaluator();
   DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
   List<TransactionEntry> get entries => repository.transactions;
+  bool get hasSampleExpenses => entries.any((entry) => entry.isSample);
+  bool get showSampleExpenseAction =>
+      repository is SampleExpenseRepository &&
+      (hasSampleExpenses || entries.every((entry) => entry.income));
+
+  Future<void> setSampleExpenses({required bool enabled}) async {
+    final sampleRepository = repository as SampleExpenseRepository;
+    if (enabled) {
+      await sampleRepository.generateSampleExpenses();
+    } else {
+      await sampleRepository.clearSampleExpenses();
+    }
+    dataRevision++;
+    notifyListeners();
+  }
+
   List<TransactionEntry> get monthly => transactions.forMonth(month);
   DashboardSummary get summary => calculator.calculate(monthly, budget);
   List<Recommendation> get recommendations => repository is InsightRepository
@@ -79,8 +96,11 @@ class ExpenseStore extends ChangeNotifier {
   SavingPlan? get savingPlan => repository is SavingRepository
       ? (repository as SavingRepository).savingPlan
       : null;
-  double get monthlySavings => savingPlan?.forMonth(month) ?? 0;
-  double get availableAfterSavings => balance - monthlySavings;
+  double get plannedMonthlySavings => savingPlan?.forMonth(month) ?? 0;
+  double get monthlySavings =>
+      plannedMonthlySavings.clamp(0.0, balance > 0 ? balance : 0.0);
+  double get availableAfterSavings =>
+      ((balance * 100).round() - (monthlySavings * 100).round()) / 100;
   Future<void> saveSavingGoal(
     String name,
     double target,

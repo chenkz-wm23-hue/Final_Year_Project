@@ -97,6 +97,45 @@ void main() {
       httpClient: MockClient((request) async {
         requests.add(request);
         final path = request.url.path;
+        if (path.endsWith('/rpc/save_account_setup')) {
+          if (rejectWrites) return response({'message': 'Denied'}, 403);
+          final data = jsonDecode(request.body);
+          final month = data['p_month'];
+          final income = data['p_income'] as num;
+          final budget = data['p_budget'] as num;
+          budgets = [
+            ...budgets.where((row) => row['month'] != month),
+            {'id': 1, 'user_id': uid, 'month': month, 'amount': budget},
+          ];
+          if (income == 0) {
+            rows.remove(99);
+          } else {
+            rows[99] = {
+              'id': 99,
+              'user_id': uid,
+              'description': 'Monthly salary (account setup)',
+              'amount': income,
+              'transaction_date': month,
+              'transaction_type': 'income',
+              'category_id': 2,
+            };
+          }
+          if (data['p_goal_name'] != null) {
+            final monthly = AccountSetup.plannedSavings(
+              income.toDouble(),
+              budget.toDouble(),
+            );
+            savingGoal = {
+              'name': data['p_goal_name'],
+              'target': data['p_goal_amount'],
+              'monthly_amount': monthly,
+            };
+            savingAllocations = [
+              {'month': month, 'amount': monthly},
+            ];
+          }
+          return http.Response('', 204, request: request);
+        }
         if (path.endsWith('/rpc/record_setup_income')) {
           if (rejectWrites) return response({'message': 'Denied'}, 403);
           final data = jsonDecode(request.body);
@@ -743,15 +782,32 @@ void main() {
     final setup = AccountSetup(client);
     rejectMetadata = true;
     await expectLater(
-      setup.complete(repo, DateTime(2026, 10), '0', '700'),
+      setup.complete(
+        repo,
+        DateTime(2026, 10),
+        '1000.10',
+        '800.08',
+        savingGoalName: 'Laptop',
+        savingGoalAmount: '600',
+      ),
       throwsA(isA<AuthException>()),
     );
     expect(setup.required, isTrue);
     expect(budgets, hasLength(1));
     rejectMetadata = false;
-    await setup.complete(repo, DateTime(2026, 10), '0', '700');
+    expect(savingGoal?['monthly_amount'], 200.02);
+    await setup.complete(
+      repo,
+      DateTime(2026, 10),
+      '1200',
+      '960',
+      savingGoalName: 'Laptop',
+      savingGoalAmount: '600',
+    );
     expect(setup.required, isFalse);
     expect(budgets, hasLength(1));
+    expect(rows[99]?['amount'], 1200);
+    expect(savingGoal?['monthly_amount'], 240);
   });
 
   test('saving allocations reload and reduce available money without changing expenses', () async {
@@ -785,6 +841,28 @@ void main() {
     await store.saveSavingGoal('Laptop', 3000, 400);
     expect(store.monthlySavings, 400);
     expect(store.savingPlan!.allocated, 400);
+    final expenseId = store.entries.singleWhere((entry) => !entry.income).id;
+    await store.save(
+      id: expenseId,
+      description: 'Updated expenses',
+      amount: 920,
+      date: store.month,
+      category: 'Food',
+      income: false,
+    );
+    expect(store.plannedMonthlySavings, 400);
+    expect(store.monthlySavings, 80);
+    expect(store.availableAfterSavings, 0);
+    await store.save(
+      id: expenseId,
+      description: 'Updated expenses',
+      amount: 1020,
+      date: store.month,
+      category: 'Food',
+      income: false,
+    );
+    expect(store.monthlySavings, 0);
+    expect(store.availableAfterSavings, -20);
     store.changeMonth(-1);
     expect(store.monthlySavings, 0);
   });

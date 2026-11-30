@@ -29,6 +29,14 @@ void main() {
         ),
       );
 
+  test('current month closes at midnight Malaysian time', () {
+    budget(11, 400);
+    bool closed(DateTime now) =>
+        MonthlyBudgetSavings.forYear(repository, 2026, now: now).single.closed;
+    expect(closed(DateTime.utc(2026, 11, 30, 15, 59)), isFalse);
+    expect(closed(DateTime.utc(2026, 11, 30, 16)), isTrue);
+  });
+
   test(
     'savings separate months, ignore income, missing budgets and future months',
     () {

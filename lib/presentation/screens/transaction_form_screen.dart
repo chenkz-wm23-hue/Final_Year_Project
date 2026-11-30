@@ -9,6 +9,7 @@ import '../state/expense_store.dart';
 import '../widgets/async_button.dart';
 import '../../business_logic/category_suggestion.dart';
 import '../../business_logic/account_setup.dart';
+import '../../business_logic/expense_validation.dart';
 
 class TransactionFormScreen extends StatefulWidget {
   final bool income;
@@ -27,7 +28,9 @@ class TransactionFormScreen extends StatefulWidget {
 class _TransactionFormScreenState extends State<TransactionFormScreen> {
   final form = GlobalKey<FormState>();
   late final TextEditingController description, amount;
-  late DateTime date;
+  DateTime? date;
+  bool _initializedDate = false;
+  bool _dateRequired = false;
   late String category;
   bool manualCategory = false;
   String currency = 'MYR';
@@ -95,9 +98,28 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
       text: widget.entry?.amount.toStringAsFixed(2) ?? '',
     );
     amount.addListener(invalidateConversion);
-    date = widget.entry?.date ?? DateTime.now();
     category = widget.entry?.category ?? (widget.income ? 'Salary' : 'Others');
     manualCategory = widget.entry != null;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_initializedDate) return;
+    _initializedDate = true;
+    final today = expenseToday();
+    final selected = ExpenseScope.of(context).month;
+    final lastDay = DateTime(selected.year, selected.month + 1, 0).day;
+    if (widget.entry case final entry?) {
+      date = entry.date;
+    } else if (widget.income ||
+        !selected.isAfter(DateTime(today.year, today.month))) {
+      date = DateTime(
+        selected.year,
+        selected.month,
+        today.day.clamp(1, lastDay),
+      );
+    }
   }
 
   @override
@@ -245,17 +267,33 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Date'),
-                  subtitle: Text(dateLabel(date)),
+                  subtitle: Text(
+                    date == null
+                        ? 'Choose today or an earlier date.'
+                        : dateLabel(date!),
+                    style: _dateRequired
+                        ? TextStyle(color: Theme.of(context).colorScheme.error)
+                        : null,
+                  ),
                   trailing: const Icon(Icons.calendar_today),
                   onTap: () async {
+                    final today = expenseToday();
+                    final chosen = date;
                     final picked = await showDatePicker(
                       context: context,
-                      initialDate: date,
+                      initialDate:
+                          chosen != null &&
+                              (widget.income || !chosen.isAfter(today))
+                          ? chosen
+                          : today,
                       firstDate: DateTime(2000),
-                      lastDate: DateTime(2100),
+                      lastDate: widget.income ? DateTime(2100) : today,
                     );
                     if (picked != null && mounted) {
-                      setState(() => date = picked);
+                      setState(() {
+                        date = picked;
+                        _dateRequired = false;
+                      });
                     }
                   },
                 ),
@@ -313,6 +351,11 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                   label: 'Save $type',
                   onPressed: () async {
                     if (converting || !form.currentState!.validate()) return;
+                    final transactionDate = date;
+                    if (transactionDate == null) {
+                      setState(() => _dateRequired = true);
+                      return;
+                    }
                     await store.save(
                       id: widget.entry?.id,
                       description: description.text,
@@ -320,14 +363,16 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                         (currency == 'MYR' ? amount.text : convertedAmount.text)
                             .trim(),
                       ),
-                      date: date,
+                      date: transactionDate,
                       category: category,
                       income: widget.income,
                     );
                     if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('$type saved for ${dateLabel(date)}'),
+                        content: Text(
+                          '$type saved for ${dateLabel(transactionDate)}',
+                        ),
                       ),
                     );
                     Navigator.pop(context);

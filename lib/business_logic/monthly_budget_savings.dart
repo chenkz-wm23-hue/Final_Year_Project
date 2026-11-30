@@ -1,4 +1,5 @@
 import '../data/repositories/expense_repository.dart';
+import 'expense_validation.dart';
 
 class MonthlyBudgetSavings {
   const MonthlyBudgetSavings(this.month, this.budget, this.spent, this.closed);
@@ -15,7 +16,7 @@ class MonthlyBudgetSavings {
     int year, {
     DateTime? now,
   }) {
-    final today = now ?? DateTime.now();
+    final today = expenseToday(now);
     final current = DateTime(today.year, today.month);
     final expenses = <int, int>{};
     for (final entry in repository.transactions) {

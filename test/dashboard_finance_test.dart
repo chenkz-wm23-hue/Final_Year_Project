@@ -1,10 +1,56 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:final_year_project/business_logic/expense_validation.dart';
 import 'package:final_year_project/presentation/screens/dashboard_screen.dart';
 import 'package:final_year_project/presentation/state/expense_store.dart';
 import 'package:final_year_project/presentation/widgets/finance_charts.dart';
 
 void main() {
+  testWidgets('Add Income saves in the month selected on Dashboard', (
+    tester,
+  ) async {
+    final store = ExpenseStore();
+    addTearDown(store.dispose);
+    await tester.binding.setSurfaceSize(const Size(800, 1100));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final today = expenseToday();
+    store.month = DateTime(today.year, today.month - 1);
+    final selected = store.month;
+    final lastDay = DateTime(selected.year, selected.month + 1, 0).day;
+    final date = DateTime(
+      selected.year,
+      selected.month,
+      today.day.clamp(1, lastDay),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (_, child) => ExpenseScope(store: store, child: child!),
+        home: const Scaffold(body: DashboardScreen()),
+      ),
+    );
+    await tester.ensureVisible(find.text('Add Income'));
+    await tester.tap(find.text('Add Income'));
+    await tester.pumpAndSettle();
+    expect(find.text(dateLabel(date)), findsOneWidget);
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'Previous month allowance',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), '50.25');
+    await tester.ensureVisible(find.text('Save Income'));
+    await tester.tap(find.text('Save Income'));
+    await tester.pumpAndSettle();
+    expect(
+      store.monthly
+          .singleWhere(
+            (entry) => entry.description == 'Previous month allowance',
+          )
+          .date,
+      date,
+    );
+    expect(store.income, 50.25);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
     'expense stays within budget and dashboard adds and edits income',
     (tester) async {
