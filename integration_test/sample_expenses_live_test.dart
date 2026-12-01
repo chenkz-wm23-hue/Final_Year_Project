@@ -89,17 +89,37 @@ void main() {
     await tap(find.text('Generate'));
     await waitFor(remove);
     final samples = store.entries.where((entry) => entry.isSample).toList();
-    expect(samples, hasLength(27));
-    final months = samples
-        .map((e) => DateTime(e.date.year, e.date.month))
-        .toSet();
-    expect(months, {
+    final months = {
       for (var diff = 1; diff <= 9; diff++)
         DateTime(selectedMonth.year, selectedMonth.month - diff),
-    });
+    };
+    expect(samples, hasLength(36));
+    expect(
+      samples.map((e) => DateTime(e.date.year, e.date.month)).toSet(),
+      months,
+    );
+    for (final month in months) {
+      final entries = samples.where(
+        (entry) =>
+            entry.date.year == month.year && entry.date.month == month.month,
+      );
+      final salary = entries.singleWhere((entry) => entry.income);
+      expect(salary.category, 'Salary');
+      expect(salary.amount, 1500);
+      expect(salary.date, month);
+      expect(entries.where((entry) => !entry.income), hasLength(3));
+    }
     expect(store.income, 0);
     expect(store.expense, 0);
-    debugPrint('SAMPLE HISTORY PASS 27 expenses in 9 completed months');
+    await tap(find.byTooltip('Previous month'));
+    expect(find.text('Income\nRM 1500.00'), findsOneWidget);
+    expect(store.expense, greaterThan(0));
+    expect(store.balance, store.income - store.expense);
+    await tap(find.byTooltip('Next month'));
+    expect(find.text('Income\nRM 0.00'), findsOneWidget);
+    debugPrint(
+      'SAMPLE HISTORY PASS 9 salaries and 27 expenses in 9 completed months',
+    );
     final forecastWait = Stopwatch()..start();
     await reveal(find.text('AI Predictive Analytics'));
     final forecast = find.text('Predicted expenditure for the next month');
@@ -148,7 +168,7 @@ void main() {
     await reveal(find.text('Add expense'));
     await tap(find.text('Add expense'));
     expect(find.byType(ReceiptScanScreen), findsOneWidget);
-    expect(store.entries, hasLength(27));
+    expect(store.entries, hasLength(36));
     await tap(find.text('Expense date'));
     expect(
       tester.widget<DatePickerDialog>(find.byType(DatePickerDialog)).lastDate,
@@ -178,5 +198,6 @@ void main() {
     );
     await store.delete(store.entries.single.id);
     await tester.pumpWidget(const SizedBox());
+    await client.auth.signOut(scope: SignOutScope.local);
   });
 }

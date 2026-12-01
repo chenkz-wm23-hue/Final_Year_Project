@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../state/expense_store.dart';
 import '../state/auth_scope.dart';
 import '../widgets/async_button.dart';
+import '../widgets/delete_account_dialog.dart';
 import '../widgets/finance_banner.dart';
 import '../widgets/app_card.dart';
 import 'edit_profile_screen.dart';
@@ -13,6 +14,7 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = ExpenseScope.of(context);
+    final auth = AuthScope.maybeOf(context);
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 96),
       children: [
@@ -101,7 +103,6 @@ class ProfileScreen extends StatelessWidget {
                     ),
                   );
                   if (confirmed == true && context.mounted) {
-                    final auth = AuthScope.maybeOf(context);
                     if (auth != null) {
                       try {
                         await auth.signOut();
@@ -121,6 +122,19 @@ class ProfileScreen extends StatelessWidget {
                   }
                 },
               ),
+              if (auth?.client.auth.currentUser != null)
+                ListTile(
+                  leading: const Icon(Icons.delete_outline),
+                  title: const Text('Delete account'),
+                  textColor: Theme.of(context).colorScheme.error,
+                  iconColor: Theme.of(context).colorScheme.error,
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    barrierDismissible: false,
+                    builder: (_) =>
+                        DeleteAccountDialog(onDelete: auth!.deleteAccount),
+                  ),
+                ),
             ],
           ),
         ),

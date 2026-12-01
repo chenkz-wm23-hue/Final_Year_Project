@@ -2,6 +2,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:final_year_project/business_logic/receipt_reader.dart';
 
 void main() {
+  test('reads split OCR totals with spaced cents and a misread zero', () {
+    const restaurant = [
+      '6ST SUB TOTAL RM216., 03',
+      '61 GST RM12.97',
+      'TOTAL',
+      'RM229. 0O',
+      'RM250. 00',
+      'CASH RM21. 00',
+    ];
+    expect(receiptTotal(restaurant), '229.00');
+    expect(receiptCurrencyForTotal(restaurant), isNull);
+    expect(receiptTotal(['Total 229. 0O']), isNull);
+    expect(receiptTotal(['Total RM229. NO']), isNull);
+    expect(receiptTotal(['Total RM229. 0O', 'Total RM250. 00']), isNull);
+    expect(receiptTotal(['Grand total (RM):', '229. 0O']), '229.00');
+  });
+
   test(
     'reads whole yen totals without treating unmarked integers as money',
     () {

@@ -55,13 +55,11 @@ class _AppShellState extends State<AppShell> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(
-          generate ? 'Generate sample expenses?' : 'Remove sample expenses?',
-        ),
+        title: Text(generate ? 'Generate sample data?' : 'Remove sample data?'),
         content: Text(
           generate
-              ? 'Add 27 fictional expenses across the last 9 completed months to try AI Predictive Analytics. You can remove them from this button any time.'
-              : 'Remove the generated expenses from your history and analytics.',
+              ? 'Add 27 sample expenses across the last 9 completed months, plus a sample salary in months without income. Use this history to try AI Predictive Analytics.'
+              : 'Remove generated salaries and expenses from your history and analytics.',
         ),
         actions: [
           TextButton(
@@ -84,8 +82,8 @@ class _AppShellState extends State<AppShell> {
         SnackBar(
           content: Text(
             generate
-                ? 'Sample expenses added. Scroll to AI Predictive Analytics to see the forecast.'
-                : 'Sample expenses removed.',
+                ? 'Sample data added. Scroll to AI Predictive Analytics to see the forecast.'
+                : 'Sample data removed.',
           ),
         ),
       );

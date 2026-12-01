@@ -11,20 +11,50 @@ declare
   month_start date := date_trunc('month',today)::date;
   sample_count int;
   genuine_id bigint;
+  genuine_income_id bigint;
   food bigint := (select id from public.categories where name='Food' and transaction_type='expense');
+  allowance bigint := (select id from public.categories where name='Allowance' and transaction_type='income');
 begin
+  insert into public.transactions(description,amount,transaction_date,transaction_type,category_id)
+  values('Genuine allowance',125,month_start-interval '9 months','income',allowance)
+  returning id into genuine_income_id;
+
   select count(*) into sample_count from public.generate_sample_expenses();
-  if sample_count<>27 then raise exception 'Expected 27 sample expenses'; end if;
+  if sample_count<>35 or (select count(*) from public.transactions where is_sample and transaction_type='expense')<>27 then
+    raise exception 'Expected 27 sample expenses and 8 sample salaries';
+  end if;
   select count(*) into sample_count from public.generate_sample_expenses();
-  if sample_count<>27 then raise exception 'Sample RPC duplicated records'; end if;
+  if sample_count<>35 then raise exception 'Sample RPC duplicated records'; end if;
   if (select count(distinct date_trunc('month',transaction_date)) from public.transactions where is_sample)<>9
     or exists(select 1 from public.transactions where is_sample and
       (transaction_date<month_start-interval '9 months' or transaction_date>=month_start)) then
     raise exception 'Wrong completed months';
   end if;
   if (select count(distinct total) from (
-    select sum(amount) total from public.transactions where is_sample group by date_trunc('month',transaction_date)
+    select sum(amount) total from public.transactions where is_sample and transaction_type='expense' group by date_trunc('month',transaction_date)
   ) totals)<8 then raise exception 'Expected varied monthly spending'; end if;
+
+  if exists (
+    select 1 from public.transactions e where e.is_sample and e.transaction_type='expense'
+      and not exists (select 1 from public.transactions i where i.transaction_type='income'
+        and i.transaction_date>=date_trunc('month',e.transaction_date)
+        and i.transaction_date<date_trunc('month',e.transaction_date)+interval '1 month')
+  ) then raise exception 'Sample expense month has no income'; end if;
+  if exists (
+    select 1 from public.transactions t join public.categories c on c.id=t.category_id
+    where t.is_sample and t.transaction_type='income'
+      and (t.transaction_date = month_start-interval '9 months' or c.name<>'Salary' or t.amount<>1500)
+  ) then raise exception 'Incorrect sample salary or duplicate income'; end if;
+
+  delete from public.transactions where is_sample and transaction_type='income'
+    and transaction_date=month_start-interval '1 month';
+  select count(*) into sample_count from public.generate_sample_expenses();
+  if sample_count<>35 then raise exception 'Sample RPC did not repair a missing salary'; end if;
+
+  perform public.refresh_monthly_salary();
+  if exists(select 1 from public.transactions where transaction_type='income' and not is_sample and id<>genuine_income_id) then
+    raise exception 'Sample salaries copied into real income';
+  end if;
 
   insert into public.transactions(description,amount,transaction_date,transaction_type,category_id)
   values('Genuine expense without income',5,today,'expense',food)
@@ -44,9 +74,9 @@ begin
   end;
 
   perform public.clear_sample_expenses();
-  if (select count(*) from public.transactions)<>1
-    or not exists(select 1 from public.transactions where id=genuine_id and not is_sample) then
-    raise exception 'Clearing sample data touched genuine expenses';
+  if (select count(*) from public.transactions where id in (genuine_id,genuine_income_id) and not is_sample)<>2
+    or (select count(*) from public.transactions)<>2 then
+    raise exception 'Clearing sample data touched genuine transactions';
   end if;
   begin
     perform public.generate_sample_expenses();

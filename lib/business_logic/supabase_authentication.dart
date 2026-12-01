@@ -31,4 +31,31 @@ class SupabaseAuthentication implements Authentication {
 
   @override
   Future<void> signOut() => client.auth.signOut(scope: SignOutScope.local);
+
+  @override
+  Future<void> deleteAccount(String password) async {
+    final userId = client.auth.currentUser?.id;
+    const signInAgain = 'Please sign in again before deleting your account.';
+    if (userId == null) throw const AuthException(signInAgain);
+
+    try {
+      final result = await client.functions
+          .invoke('delete-account', body: {'password': password})
+          .timeout(const Duration(seconds: 90));
+      if (result.data case {'deleted': true}) {
+        if (client.auth.currentUser?.id == userId) await signOut();
+      } else {
+        throw const AuthException('Could not verify the account was deleted.');
+      }
+    } on FunctionException catch (error) {
+      throw AuthException(switch (error.status) {
+        401 => signInAgain,
+        403 => 'Incorrect password. Please try again.',
+        409 =>
+          'Account deletion is already in progress. Please try again later.',
+        429 => 'Too many attempts. Please wait before trying again.',
+        _ => 'Could not delete your account. Please try again.',
+      });
+    }
+  }
 }

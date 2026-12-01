@@ -71,7 +71,7 @@ String? receiptTotal(List<String> lines) => _receiptPayable(lines)?.amount;
   final amountOnly = RegExp(
     r'^\s*(?:\[\d+\]\s*)?[:=]?\s*(?:(' +
         currencyToken +
-        r')\s*)?[:=]?\s*(\d{1,3}(?:[.,]\d{3})+|\d+)([.,]\d{2})?\s*(?:' +
+        r')\s*)?[:=]?\s*(\d{1,3}(?:[.,]\d{3})+|\d+)([.,]\s*[0-9O]{2})?\s*(?:' +
         '($currencyToken))?' +
         r'\s*$',
     caseSensitive: false,
@@ -106,14 +106,16 @@ String? receiptTotal(List<String> lines) => _receiptPayable(lines)?.amount;
           : detectReceiptCurrency(upper);
       if (code != null) rowCurrencies.add(code);
     }
-    final cents = value.group(3);
+    final cents = value.group(3)?.substring(1).trim().toUpperCase();
     if (cents == null &&
         !rowCurrencies.contains('JPY') &&
         !rowCurrencies.contains('¥')) {
       continue;
     }
+    // OCR can mistake zeros for O. Only correct cents on a currency-marked total.
+    if (rowCurrencies.isEmpty && (cents?.contains('O') ?? false)) continue;
     final whole = value.group(2)!.replaceAll(RegExp('[.,]'), '');
-    final raw = '$whole.${cents?.substring(1) ?? '00'}';
+    final raw = '$whole.${cents?.replaceAll('O', '0') ?? '00'}';
     if (double.parse(raw) <= 0) {
       continue;
     }
