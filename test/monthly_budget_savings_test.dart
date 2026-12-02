@@ -36,20 +36,32 @@ void main() {
       repository.deleteTransaction(entry.id);
     }
   });
-  void budget(int month, double amount) => repository.saveBudget(
-    MonthlyBudget(year: 2026, month: month, amount: amount),
-  );
-  void expense(int id, int month, double amount, {bool income = false}) =>
-      repository.upsertTransaction(
-        TransactionEntry(
-          id: id,
-          description: 'Test',
-          category: 'Food',
+  void budget(int month, double amount, {bool sample = false}) =>
+      repository.saveBudget(
+        MonthlyBudget(
+          year: 2026,
+          month: month,
           amount: amount,
-          date: DateTime(2026, month),
-          income: income,
+          isSample: sample,
         ),
       );
+  void expense(
+    int id,
+    int month,
+    double amount, {
+    bool income = false,
+    bool sample = false,
+  }) => repository.upsertTransaction(
+    TransactionEntry(
+      id: id,
+      description: 'Test',
+      category: income ? 'Salary' : 'Food',
+      amount: amount,
+      date: DateTime(2026, month),
+      income: income,
+      isSample: sample,
+    ),
+  );
 
   test('current month closes at midnight Malaysian time', () {
     budget(11, 400);
@@ -165,32 +177,48 @@ void main() {
     },
   );
 
-  test('sample expenses and budgets do not change real savings', () {
-    budget(1, 1000);
-    expense(1, 1, 600);
-    repository.saveBudget(
-      const MonthlyBudget(year: 2026, month: 2, amount: 1400, isSample: true),
-    );
-    repository.upsertTransaction(
-      TransactionEntry(
-        id: 2,
-        description: 'Sample expense',
-        category: 'Food',
-        amount: 1700,
-        date: DateTime(2026, 2),
-        income: false,
-        isSample: true,
-      ),
-    );
-    final savings = SavingsProgress.calculate(
-      repository,
-      null,
-      DateTime(2026, 3),
-      now: DateTime(2026, 3, 15),
-    );
-    expect(savings.budgetSaved, 400);
-    expect(savings.savingsExhausted, isFalse);
-  });
+  test(
+    'sample months change budget savings while the goal uses real records',
+    () {
+      budget(1, 1000);
+      budget(2, 1400, sample: true);
+      budget(3, 1000);
+      budget(4, 1000);
+      expense(1, 1, 600);
+      expense(2, 2, 1700, sample: true);
+      expense(3, 3, 100);
+      expense(4, 3, 600, sample: true);
+      expense(5, 1, 1300, income: true);
+      expense(6, 2, 3000, income: true, sample: true);
+      expense(7, 3, 1300, income: true);
+      expense(8, 4, 1200);
+      final plan = SavingPlan(
+        name: 'Laptop',
+        target: 1000,
+        monthlyAmount: 200,
+        startMonth: DateTime(2026),
+        allocations: {for (var m = 1; m <= 4; m++) DateTime(2026, m): 200},
+      );
+      final now = DateTime(2026, 4, 15);
+      SavingsProgress progress(int month) => SavingsProgress.calculate(
+        repository,
+        plan,
+        DateTime(2026, month),
+        now: now,
+      );
+      final history = MonthlyBudgetSavings.forYear(repository, 2026, now: now);
+      expect(history.map((row) => row.spent), [1200, 700, 1700, 600]);
+      expect(history.map((row) => row.saved), [0, 300, 0, 400]);
+      expect(history[2].overspent, 300);
+      expect(progress(2).budgetSaved, 100);
+      expect(progress(2).goalSaved, 200);
+      expect(progress(3).budgetSaved, 400);
+      expect(progress(3).goalSaved, 400);
+      expect(progress(4).budgetDraw, 200);
+      expect(progress(4).budgetSaved, 200);
+      expect(progress(4).goalSaved, 200);
+    },
+  );
 
   testWidgets(
     'history fits narrow screens with large text and updates after budget save',
@@ -201,8 +229,22 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       final year = DateTime.now().year - 1;
       repository.saveBudget(MonthlyBudget(year: year, month: 1, amount: 1000));
+      repository.saveBudget(
+        MonthlyBudget(year: year, month: 2, amount: 700, isSample: true),
+      );
+      repository.upsertTransaction(
+        TransactionEntry(
+          id: 1,
+          description: 'Sample meals',
+          category: 'Food',
+          amount: 400,
+          date: DateTime(year, 2),
+          income: false,
+          isSample: true,
+        ),
+      );
       final store = ExpenseStore(repository: repository)
-        ..month = DateTime(year, 1);
+        ..month = DateTime(year, 2);
       await tester.pumpWidget(
         MaterialApp(
           builder: (context, child) => MediaQuery(
@@ -215,14 +257,24 @@ void main() {
           ),
         ),
       );
-      expect(find.text('RM 1000.00'), findsOneWidget);
+      expect(find.text('RM 1300.00'), findsOneWidget);
+      expect(
+        find.text('Includes sample budgets and expenses.'),
+        findsOneWidget,
+      );
       await tester.ensureVisible(find.text('Monthly savings history'));
       await tester.tap(find.text('Monthly savings history'));
       await tester.pumpAndSettle();
-      expect(find.text('Saved: RM 1000.00'), findsOneWidget);
+      expect(find.text('Saved: RM 300.00'), findsOneWidget);
+      expect(find.text('Spent: RM 400.00'), findsOneWidget);
       await store.setBudget(1200);
       await tester.pumpAndSettle();
+      expect(find.text('Saved: RM 800.00'), findsOneWidget);
+      await store.delete(1);
+      await tester.pumpAndSettle();
       expect(find.text('Saved: RM 1200.00'), findsOneWidget);
+      expect(find.text('RM 2200.00'), findsOneWidget);
+      expect(find.text('Includes sample budgets and expenses.'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       store.dispose();

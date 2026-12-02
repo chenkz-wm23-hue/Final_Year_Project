@@ -28,8 +28,8 @@ class RiskAlertsScreen extends StatelessWidget {
             savingsExhausted: store.savingsProgress.savingsExhausted,
           ),
           const SizedBox(height: 16),
-          if (store.insightsUnavailable) const InsightLoadError(),
-          if (!store.insightsUnavailable && alerts.isEmpty)
+          if (store.riskAlertsUnavailable) const InsightLoadError(),
+          if (!store.riskAlertsUnavailable && alerts.isEmpty)
             InsightCard(
               icon: Icons.check_circle_outline,
               color: appPrimary,

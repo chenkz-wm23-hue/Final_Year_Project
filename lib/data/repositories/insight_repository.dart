@@ -5,6 +5,7 @@ import '../models/risk_alert.dart';
 abstract interface class InsightRepository {
   List<Recommendation> recommendationsFor(DateTime month);
   List<RiskAlert> riskAlertsFor(DateTime month);
-  bool get insightsUnavailable;
+  bool get recommendationsUnavailable;
+  bool get riskAlertsUnavailable;
   Future<void> refreshInsights();
 }

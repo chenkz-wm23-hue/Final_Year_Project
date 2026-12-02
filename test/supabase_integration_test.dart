@@ -50,7 +50,7 @@ void main() {
   String loginFailureCode = 'invalid_credentials';
   bool autoConfirm = false;
   bool rejectMetadata = false;
-  bool rejectInsights = false;
+  final unavailableInsightTables = <String>{};
   List<Map<String, dynamic>> savedRecommendations = [];
   List<Map<String, dynamic>> savedAlerts = [];
   final user = {
@@ -83,7 +83,7 @@ void main() {
     loginFailureCode = 'invalid_credentials';
     autoConfirm = false;
     rejectMetadata = false;
-    rejectInsights = false;
+    unavailableInsightTables.clear();
     savedRecommendations = [];
     savedAlerts = [];
     user['user_metadata'] = <String, dynamic>{};
@@ -220,9 +220,8 @@ void main() {
         if (path.endsWith('/logout')) return http.Response('', 204);
         final table = path.split('/').last;
         if (request.method == 'GET') {
-          if (['recommendations', 'risk_alerts'].contains(table) &&
-              rejectInsights) {
-            return response({'message': 'Unavailable'}, 503);
+          if (unavailableInsightTables.contains(table)) {
+            return response({'message': 'Unavailable'}, 502);
           }
           return response(switch (table) {
             'recommendations' => savedRecommendations,
@@ -325,13 +324,22 @@ void main() {
   );
 
   testWidgets(
-    'insight screens display persisted results and retry read failures',
+    'recommendations survive alert failure and recover from their own read failure',
     (tester) async {
       await tester.runAsync(
         () => auth.signIn('student@example.com', 'password123'),
       );
-      final month = DateTime.now();
-      final date = '${month.year}-${month.month.toString().padLeft(2, '0')}-01';
+      final month = DateTime(2026, 10);
+      const date = '2026-10-01';
+      rows[42] = {
+        'id': 42,
+        'user_id': uid,
+        'description': 'Lunch',
+        'amount': 20,
+        'transaction_type': 'expense',
+        'transaction_date': date,
+        'category_id': 1,
+      };
       savedRecommendations = [
         {
           'id': 1,
@@ -353,7 +361,7 @@ void main() {
       ];
       final repo = SupabaseExpenseRepository(client, uid);
       await tester.runAsync(repo.load);
-      final store = ExpenseStore(repository: repo);
+      final store = ExpenseStore(repository: repo)..month = month;
       Future<void> screen(Widget child) async {
         await tester.pumpWidget(
           MaterialApp(
@@ -368,21 +376,46 @@ void main() {
 
       await screen(const RecommendationsScreen());
       expect(find.text('Persisted recommendation'), findsOneWidget);
-      await screen(const RiskAlertsScreen());
-      expect(find.text('Persisted risk alert'), findsOneWidget);
-      rejectInsights = true;
+      unavailableInsightTables.add('risk_alerts');
       await tester.runAsync(store.refreshInsights);
       await tester.pumpAndSettle();
+      expect(find.text('Persisted recommendation'), findsOneWidget);
+      expect(find.text('Retry'), findsNothing);
+      await screen(const RiskAlertsScreen());
       expect(
         find.textContaining('Saved insights could not be loaded'),
         findsOneWidget,
       );
       expect(find.text('No spending alerts'), findsNothing);
       expect(find.text('No activity this month'), findsNothing);
-      rejectInsights = false;
+      unavailableInsightTables
+        ..clear()
+        ..add('recommendations');
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
       expect(find.text('Persisted risk alert'), findsOneWidget);
+      await screen(const RecommendationsScreen());
+      expect(find.text('Review your food spending'), findsOneWidget);
+      expect(find.textContaining('Showing suggestions from'), findsOneWidget);
+      expect(find.text('Persisted recommendation'), findsNothing);
+      await tester.tap(find.byTooltip('Next month'));
+      await tester.pumpAndSettle();
+      expect(find.text('Review your food spending'), findsNothing);
+      expect(
+        find.textContaining('Saved recommendations could not be loaded'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.pumpAndSettle();
+      expect(find.text('Review your food spending'), findsOneWidget);
+      await tester.runAsync(() => store.delete(42));
+      await tester.pumpAndSettle();
+      expect(find.text('Review your food spending'), findsNothing);
+      unavailableInsightTables.clear();
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text('Persisted recommendation'), findsOneWidget);
+      expect(find.text('Retry'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       store.dispose();
@@ -418,16 +451,18 @@ void main() {
     );
     expect(repo.riskAlertsFor(DateTime(2026, 10)).single.severity.name, 'high');
     expect(repo.recommendationsFor(DateTime(2026, 11)), isEmpty);
-    rejectInsights = true;
+    unavailableInsightTables.addAll(['recommendations', 'risk_alerts']);
     await repo.saveBudget(
       const MonthlyBudget(year: 2026, month: 10, amount: 900),
     );
     expect(repo.budgetFor(DateTime(2026, 10))!.amount, 900);
-    expect(repo.insightsUnavailable, isTrue);
+    expect(repo.recommendationsUnavailable, isTrue);
+    expect(repo.riskAlertsUnavailable, isTrue);
     expect(repo.riskAlertsFor(DateTime(2026, 10)), isEmpty);
-    rejectInsights = false;
+    unavailableInsightTables.clear();
     await repo.refreshInsights();
-    expect(repo.insightsUnavailable, isFalse);
+    expect(repo.recommendationsUnavailable, isFalse);
+    expect(repo.riskAlertsUnavailable, isFalse);
     expect(repo.riskAlertsFor(DateTime(2026, 10)), hasLength(1));
     for (final request in requests.where(
       (r) =>

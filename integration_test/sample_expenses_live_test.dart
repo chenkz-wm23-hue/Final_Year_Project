@@ -12,6 +12,7 @@ import 'package:final_year_project/config/supabase_config.dart';
 import 'package:final_year_project/presentation/screens/dashboard_screen.dart';
 import 'package:final_year_project/presentation/screens/receipt_scan_screen.dart';
 import 'package:final_year_project/presentation/state/expense_store.dart';
+import 'package:final_year_project/presentation/widgets/monthly_savings_card.dart';
 
 import 'receipt_scan_test.dart' show FixturePicker, receiptImage;
 
@@ -111,11 +112,12 @@ void main() {
       };
       expect(samples, hasLength(36));
       var overBudget = 0, underBudget = 0;
+      var expectedSavingsInSen = 0;
       expect(
         samples.map((e) => DateTime(e.date.year, e.date.month)).toSet(),
         months,
       );
-      for (final month in months) {
+      for (final month in months.toList()..sort()) {
         final entries = samples.where(
           (entry) =>
               entry.date.year == month.year && entry.date.month == month.month,
@@ -128,15 +130,18 @@ void main() {
         final budget = store.repository.budgetFor(month)!;
         expect(budget.isSample, isTrue);
         expect(budget.amount, 1000);
-        final spending = entries
+        final spendingInSen = entries
             .where((entry) => !entry.income)
-            .fold<double>(0, (sum, entry) => sum + entry.amount);
-        if (spending > budget.amount) overBudget++;
-        if (spending < budget.amount) underBudget++;
+            .fold(0, (sum, entry) => sum + (100 * entry.amount).round());
+        final unusedInSen = (100 * budget.amount).round() - spendingInSen;
+        if (unusedInSen < 0) overBudget++;
+        if (unusedInSen > 0) underBudget++;
+        expectedSavingsInSen = max(0, expectedSavingsInSen + unusedInSen);
       }
       expect(overBudget, 3);
       expect(underBudget, 6);
-      expect(store.savingsProgress.budgetSaved, 0);
+      final expectedSavings = expectedSavingsInSen / 100;
+      expect(store.savingsProgress.budgetSaved, expectedSavings);
       expect(store.income, 2375.25);
       expect(store.expense, 0);
       await tap(find.byTooltip('Previous month'));
@@ -145,8 +150,20 @@ void main() {
       expect(store.balance, store.income - store.expense);
       await tap(find.byTooltip('Next month'));
       expect(find.text('Income\nRM 2375.25'), findsOneWidget);
+      final savingsAmount = find.widgetWithText(
+        MonthlySavingsCard,
+        money(expectedSavings),
+      );
+      final sampleLabel = find.text('Includes sample budgets and expenses.');
+      await reveal(savingsAmount);
+      expect(sampleLabel, findsOneWidget);
+      final navigation = find.byType(NavigationBar);
+      await tap(find.descendant(of: navigation, matching: find.text('Budget')));
+      await reveal(savingsAmount);
+      expect(sampleLabel, findsOneWidget);
+      await tap(find.descendant(of: navigation, matching: find.text('Home')));
       debugPrint(
-        'SAMPLE HISTORY PASS 9 salaries and 27 expenses in 9 completed months',
+        'SAMPLE HISTORY PASS 9 months, ${money(expectedSavings)} on Dashboard and Budget',
       );
       final forecastWait = Stopwatch()..start();
       await reveal(find.text('AI Predictive Analytics'));
@@ -225,6 +242,7 @@ void main() {
       expect(store.entries.every((entry) => !entry.isSample), isTrue);
       expect(store.repository.monthlyBudgets.single.amount, 1000);
       expect(store.repository.monthlyBudgets.single.isSample, isFalse);
+      expect(store.savingsProgress.budgetSaved, 0);
       expect(find.text('Generate sample data'), findsNothing);
       expect(tester.takeException(), isNull);
       debugPrint(

@@ -35,15 +35,19 @@ class SavingsProgress {
     final through = selected.isAfter(current) ? current : selected;
     final budgets = {
       for (final budget in repository.monthlyBudgets)
-        if (!budget.isSample && budget.amount > 0)
-          DateTime(budget.year, budget.month): sen(budget.amount),
+        if (budget.amount > 0) DateTime(budget.year, budget.month): budget,
     };
     final income = <DateTime, int>{};
     final expenses = <DateTime, int>{};
+    final sampleExpenses = <DateTime, int>{};
     for (final entry in repository.transactions) {
-      if (entry.isSample) continue;
       final month = startOfMonth(entry.date);
-      final totals = entry.income ? income : expenses;
+      if (entry.income && entry.isSample) continue;
+      final totals = entry.income
+          ? income
+          : entry.isSample
+          ? sampleExpenses
+          : expenses;
       totals[month] = (totals[month] ?? 0) + sen(entry.amount);
     }
     final planMonths = goal?.allocations.keys.toList()?..sort();
@@ -66,13 +70,15 @@ class SavingsProgress {
       month = DateTime(month.year, month.month + 1)
     ) {
       final spent = expenses[month] ?? 0;
-      final limit = budgets[month] ?? 0;
-      final over = limit > 0 ? math.max(0, spent - limit) : 0;
-      final budgetUsed = limit > 0 && spent >= limit;
-      final drawnFromBudget = math.min(budgetSaved, over);
+      final budget = budgets[month];
+      final limit = sen(budget?.amount ?? 0);
+      final unused = limit - spent - (sampleExpenses[month] ?? 0);
+      final drawnFromBudget = limit > 0
+          ? math.min(budgetSaved, math.max(0, -unused))
+          : 0;
       budgetSaved -= drawnFromBudget;
-      if (limit > spent && month.isBefore(current)) {
-        budgetSaved += limit - spent;
+      if (unused > 0 && month.isBefore(current)) {
+        budgetSaved += unused;
       }
 
       var drawnFromGoal = 0, deposit = 0, schedule = 0;
@@ -89,8 +95,9 @@ class SavingsProgress {
             (lastPlanned == null || month.isAfter(lastPlanned))) {
           schedule = sen(goal.monthlyAmount);
         }
-        if (budgetUsed) {
-          drawnFromGoal = math.min(goalSaved, over);
+        // The stored saving goal uses real budgets, income and spending.
+        if (budget?.isSample == false && spent >= limit) {
+          drawnFromGoal = math.min(goalSaved, spent - limit);
           goalSaved -= drawnFromGoal;
         } else {
           final cash = math.max(0, (income[month] ?? 0) - spent);
@@ -105,7 +112,10 @@ class SavingsProgress {
         reserved = deposit;
         planned = schedule;
         savingsExhausted =
-            budgetUsed && budgetSaved == 0 && (goalCompleted || goalSaved == 0);
+            limit > 0 &&
+            unused <= 0 &&
+            budgetSaved == 0 &&
+            (goalCompleted || goalSaved == 0);
       }
     }
     return SavingsProgress._(

@@ -204,8 +204,11 @@ class SupabaseExpenseRepository
   List<Map<String, dynamic>> _categoryRows = [];
   List<CategoryKeyword> _keywords = [];
   List<Map<String, dynamic>> _recommendations = [], _alerts = [];
+  int _insightsRefreshId = 0;
   @override
-  bool insightsUnavailable = false;
+  bool recommendationsUnavailable = false;
+  @override
+  bool riskAlertsUnavailable = false;
 
   @override
   List<Recommendation> recommendationsFor(DateTime month) => _recommendations
@@ -236,20 +239,31 @@ class SupabaseExpenseRepository
 
   @override
   Future<void> refreshInsights() async {
+    final refreshId = ++_insightsRefreshId;
+    final [recommendations, alerts] = await Future.wait([
+      _readInsights('recommendations'),
+      _readInsights('risk_alerts'),
+    ]);
+    if (refreshId != _insightsRefreshId) return;
+    _recommendations = recommendations ?? [];
+    _alerts = alerts ?? [];
+    recommendationsUnavailable = recommendations == null;
+    riskAlertsUnavailable = alerts == null;
+  }
+
+  Future<List<Map<String, dynamic>>?> _readInsights(String table) async {
     try {
       _checkSession();
-      final recommendations = await _readAll('recommendations', owned: true);
-      final alerts = await _readAll('risk_alerts', owned: true);
+      final rows = await _readAll(
+        table,
+        owned: true,
+      ).timeout(const Duration(seconds: 10));
       _checkSession();
-      _recommendations = recommendations;
-      _alerts = alerts;
-      insightsUnavailable = false;
+      return rows;
     } catch (_) {
       // Source writes may already be committed. Do not report a failed save
       // and encourage a duplicate transaction just because this read failed.
-      _recommendations = [];
-      _alerts = [];
-      insightsUnavailable = true;
+      return null;
     }
   }
 

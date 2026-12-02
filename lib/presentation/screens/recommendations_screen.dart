@@ -1,7 +1,7 @@
-import '../theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
 import '../state/expense_store.dart';
+import '../theme/app_colors.dart';
 import '../widgets/month_selector.dart';
 import '../widgets/insight_card.dart';
 import '../widgets/insight_load_error.dart';
@@ -20,10 +20,21 @@ class RecommendationsScreen extends StatelessWidget {
         children: [
           const MonthSelector(),
           const SizedBox(height: 16),
-          if (store.insightsUnavailable) const InsightLoadError(),
-          if (!store.insightsUnavailable && recommendations.isEmpty)
-            const Text(
-              'Record income and expenses to get spending recommendations.',
+          if (store.recommendationsUnavailable)
+            InsightLoadError(
+              message: recommendations.isEmpty
+                  ? 'Saved recommendations could not be loaded. Check your connection and retry.'
+                  : 'Showing suggestions from the transactions already loaded. Retry to load saved recommendations.',
+            ),
+          if (!store.recommendationsUnavailable && recommendations.isEmpty)
+            InsightCard(
+              icon: Icons.lightbulb_outline,
+              color: appPrimary,
+              title: 'No recommendations this month',
+              description: store.monthly.isEmpty
+                  ? 'Add income or expenses to get suggestions based on your activity.'
+                  : 'Your recorded activity has not triggered any spending suggestions.',
+              label: store.monthLabel,
             ),
           ...recommendations.map(
             (r) => InsightCard(

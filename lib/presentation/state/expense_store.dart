@@ -71,18 +71,29 @@ class ExpenseStore extends ChangeNotifier {
 
   List<TransactionEntry> get monthly => transactions.forMonth(month);
   DashboardSummary get summary => calculator.calculate(monthly, budget);
-  List<Recommendation> get recommendations => repository is InsightRepository
-      ? (repository as InsightRepository).recommendationsFor(month)
-      : recommendationService.generate(summary);
-  List<RiskAlert> get riskAlerts => repository is InsightRepository
-      ? (repository as InsightRepository).riskAlertsFor(month)
-      : riskService.evaluate(summary);
+  InsightRepository? get _insights => switch (repository) {
+    final InsightRepository insights => insights,
+    _ => null,
+  };
+  List<Recommendation> get recommendations {
+    final insights = _insights;
+    if (insights != null && !insights.recommendationsUnavailable) {
+      return insights.recommendationsFor(month);
+    }
+    return recommendationService.generate(summary);
+  }
+
+  List<RiskAlert> get riskAlerts =>
+      _insights?.riskAlertsFor(month) ?? riskService.evaluate(summary);
+  bool get recommendationsUnavailable =>
+      _insights?.recommendationsUnavailable ?? false;
+  bool get riskAlertsUnavailable => _insights?.riskAlertsUnavailable ?? false;
   bool get insightsUnavailable =>
-      repository is InsightRepository &&
-      (repository as InsightRepository).insightsUnavailable;
+      recommendationsUnavailable || riskAlertsUnavailable;
   Future<void> refreshInsights() async {
-    if (repository is InsightRepository) {
-      await (repository as InsightRepository).refreshInsights();
+    final insights = _insights;
+    if (insights != null) {
+      await insights.refreshInsights();
       notifyListeners();
     }
   }

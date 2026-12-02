@@ -58,6 +58,8 @@ class MonthlySavingsCard extends StatelessWidget {
             ),
           ),
           Text('Available through ${store.monthLabel}', style: labels),
+          if (store.hasSampleExpenses)
+            Text('Includes sample budgets and expenses.', style: labels),
           if (savings.budgetDraw > 0) ...[
             const SizedBox(height: 8),
             Text(
