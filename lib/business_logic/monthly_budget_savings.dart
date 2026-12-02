@@ -20,7 +20,7 @@ class MonthlyBudgetSavings {
     final current = DateTime(today.year, today.month);
     final expenses = <int, int>{};
     for (final entry in repository.transactions) {
-      if (!entry.income && entry.date.year == year) {
+      if (!entry.income && !entry.isSample && entry.date.year == year) {
         expenses.update(
           entry.date.month,
           (value) => value + (entry.amount * 100).round(),
@@ -32,7 +32,7 @@ class MonthlyBudgetSavings {
       for (var month = 12; month >= 1; month--)
         if (!DateTime(year, month).isAfter(current))
           if (repository.budgetFor(DateTime(year, month)) case final budget?)
-            if (budget.amount > 0)
+            if (!budget.isSample && budget.amount > 0)
               MonthlyBudgetSavings(
                 DateTime(year, month),
                 (budget.amount * 100).round() / 100,

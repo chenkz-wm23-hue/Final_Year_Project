@@ -25,6 +25,7 @@ class DashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = ExpenseScope.of(context);
+    final savings = store.savingsProgress;
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 90),
       children: [
@@ -58,14 +59,15 @@ class DashboardScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               if (store.savingPlan != null) ...[
-                Text('Reserved for goal · ${money(store.monthlySavings)}'),
+                Text('Reserved for goal · ${money(savings.reservedThisMonth)}'),
+                Text('Savings goal progress · ${money(savings.goalSaved)}'),
                 Text(
                   'Available after savings · ${money(store.availableAfterSavings)}',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                if (store.monthlySavings < store.plannedMonthlySavings)
+                if (savings.reservedThisMonth < savings.plannedThisMonth)
                   const Text(
-                    'The recorded balance covers only part or none of the planned savings.',
+                    'Spending reduced the amount reserved for your goal this month.',
                   ),
                 const SizedBox(height: 8),
               ],
@@ -153,7 +155,11 @@ class DashboardScreen extends StatelessWidget {
                     : '${money(store.remaining)} budget remaining',
               ),
               const SizedBox(height: 6),
-              BudgetStatusNotice(spent: store.expense, budget: store.budget),
+              BudgetStatusNotice(
+                spent: store.expense,
+                budget: store.budget,
+                savingsExhausted: savings.savingsExhausted,
+              ),
             ],
           ),
         ),

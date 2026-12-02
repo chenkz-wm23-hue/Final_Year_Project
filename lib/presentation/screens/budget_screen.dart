@@ -8,6 +8,7 @@ import '../widgets/month_selector.dart';
 import '../widgets/category_summary.dart';
 import '../widgets/async_button.dart';
 import '../widgets/saving_goal_dialog.dart';
+import '../widgets/saving_goal_card.dart';
 import '../widgets/finance_charts.dart';
 import '../widgets/finance_banner.dart';
 import '../widgets/budget_status_notice.dart';
@@ -25,8 +26,10 @@ class _BudgetScreenState extends State<BudgetScreen> {
     final user = client?.auth.currentUser;
     if (client == null || user == null) return;
     final metadata = {...?user.userMetadata, ...?store.savingPlan?.metadata};
-    final expectedIncome =
-        (metadata['expected_monthly_income'] as num?)?.toDouble() ?? 0;
+    final recordedIncome = metadata['expected_monthly_income'];
+    final expectedIncome = recordedIncome is num
+        ? recordedIncome.toDouble()
+        : 0.0;
     final saved = await showDialog<bool>(
       context: context,
       builder: (_) => SavingGoalDialog(
@@ -90,22 +93,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
   @override
   Widget build(BuildContext context) {
     final store = ExpenseScope.of(context);
-    final legacyMetadata = AuthScope.maybeOf(context)
-        ?.client
-        .auth
-        .currentUser
-        ?.userMetadata;
-    final metadata = {...?legacyMetadata, ...?store.savingPlan?.metadata};
-    final goalName = metadata['saving_goal_name'] as String?;
-    final goalAmount = (metadata['saving_goal_amount'] as num?)?.toDouble();
-    final monthlySaving = (metadata['monthly_saving_amount'] as num?)
-        ?.toDouble();
-    final months = goalAmount == null || monthlySaving == null
-        ? null
-        : AccountSetup.monthsToReachGoal(
-            goalAmount: goalAmount,
-            monthlySaving: monthlySaving,
-          );
+    final savings = store.savingsProgress;
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
       children: [
@@ -135,84 +123,16 @@ class _BudgetScreenState extends State<BudgetScreen> {
             children: [
               BudgetChart(spent: store.expense, budget: store.budget),
               const SizedBox(height: 12),
-              BudgetStatusNotice(spent: store.expense, budget: store.budget),
+              BudgetStatusNotice(
+                spent: store.expense,
+                budget: store.budget,
+                savingsExhausted: savings.savingsExhausted,
+              ),
             ],
           ),
         ),
         const SizedBox(height: 16),
-        if (goalName != null && goalAmount != null && monthlySaving != null)
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Row(
-                  children: [
-                    Icon(Icons.savings_outlined),
-                    SizedBox(width: 8),
-                    Expanded(child: Text('Saving goal')),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  goalName,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text('Goal: ${money(goalAmount)}'),
-                Text('Planned savings: ${money(monthlySaving)} per month'),
-                if (store.savingPlan case final plan?) ...[
-                  Text(
-                    'Scheduled toward goal: ${money(plan.allocated)} / ${money(plan.target)}',
-                  ),
-                  const SizedBox(height: 8),
-                  LinearProgressIndicator(
-                    value: (plan.allocated / plan.target).clamp(0, 1),
-                  ),
-                  const SizedBox(height: 8),
-                  Text('Reserved this month: ${money(store.monthlySavings)}'),
-                  if (store.monthlySavings < store.plannedMonthlySavings)
-                    Text(
-                      'Planned this month: ${money(store.plannedMonthlySavings)}. The recorded balance limits the amount reserved.',
-                    ),
-                  Text(
-                    'Available after savings: ${money(store.availableAfterSavings)}',
-                  ),
-                  Text(
-                    plan.remaining == 0
-                        ? 'Your schedule covers the goal target.'
-                        : '${plan.monthsRemaining} more monthly allocations are planned.',
-                  ),
-                  const Text(
-                    'Savings are reserved in this app; no money is transferred from your bank.',
-                  ),
-                ] else
-                  const Text(
-                    'Update this goal to start monthly savings allocations.',
-                  ),
-                const SizedBox(height: 8),
-                if (store.savingPlan == null)
-                  Text(
-                    months == null
-                        ? 'Set aside money each month to estimate your timeline.'
-                        : 'At this rate, you can reach your goal in about $months ${months == 1 ? 'month' : 'months'}.',
-                  ),
-              ],
-            ),
-          ),
-        if (goalName != null && goalAmount != null && monthlySaving != null)
-          const SizedBox(height: 16),
-        if (AuthScope.maybeOf(context)?.client.auth.currentUser != null)
-          OutlinedButton.icon(
-            onPressed: () => editSavingGoal(store),
-            icon: const Icon(Icons.savings_outlined),
-            label: Text(
-              goalName == null ? 'Set saving goal' : 'Update saving goal',
-            ),
-          ),
-        if (AuthScope.maybeOf(context)?.client.auth.currentUser != null)
-          const SizedBox(height: 12),
+        SavingGoalCard(onEdit: () => editSavingGoal(store)),
         const SizedBox(height: 16),
         const MonthlySavingsCard(),
         const SizedBox(height: 24),

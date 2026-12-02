@@ -31,21 +31,21 @@ class _SavingGoalDialogState extends State<SavingGoalDialog> {
   @override
   void initState() {
     super.initState();
-    goalName = TextEditingController(
-      text: widget.metadata['saving_goal_name'] as String? ?? '',
-    );
+    final name = widget.metadata['saving_goal_name'];
+    final amount = widget.metadata['saving_goal_amount'];
+    final monthly = widget.metadata['monthly_saving_amount'];
+    goalName = TextEditingController(text: name is String ? name : '');
     goalAmount = TextEditingController(
-      text:
-          (widget.metadata['saving_goal_amount'] as num?)?.toStringAsFixed(2) ??
-          '',
+      text: amount is num && amount.isFinite ? amount.toStringAsFixed(2) : '',
     );
     monthlySaving = TextEditingController(
       text:
-          ((widget.metadata['monthly_saving_amount'] as num?)?.toDouble() ??
-                  (widget.expectedIncome - widget.budget).clamp(
-                    0,
-                    double.infinity,
-                  ))
+          (monthly is num && monthly.isFinite
+                  ? monthly
+                  : (widget.expectedIncome - widget.budget).clamp(
+                      0,
+                      double.infinity,
+                    ))
               .toStringAsFixed(2),
     );
   }

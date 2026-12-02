@@ -22,7 +22,11 @@ class RiskAlertsScreen extends StatelessWidget {
         children: [
           const MonthSelector(),
           const SizedBox(height: 16),
-          BudgetStatusNotice(spent: store.expense, budget: store.budget),
+          BudgetStatusNotice(
+            spent: store.expense,
+            budget: store.budget,
+            savingsExhausted: store.savingsProgress.savingsExhausted,
+          ),
           const SizedBox(height: 16),
           if (store.insightsUnavailable) const InsightLoadError(),
           if (!store.insightsUnavailable && alerts.isEmpty)

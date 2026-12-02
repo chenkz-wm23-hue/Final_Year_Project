@@ -6,10 +6,14 @@ class SavingPlan {
     required this.target,
     required this.monthlyAmount,
     required this.allocations,
+    this.startMonth,
+    this.completedAt,
   });
   final String name;
   final double target, monthlyAmount;
   final Map<DateTime, double> allocations;
+  final DateTime? startMonth;
+  final DateTime? completedAt;
   double get allocated => allocations.values.fold(0, (a, b) => a + b);
   double get remaining => math.max(0, target - allocated);
   int get monthsRemaining => monthlyAmount > 0

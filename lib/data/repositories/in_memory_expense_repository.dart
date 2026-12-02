@@ -98,6 +98,9 @@ class InMemoryExpenseRepository
   MonthlyBudget? budgetFor(DateTime month) =>
       _budgets['${month.year}-${month.month}'];
   @override
+  Iterable<MonthlyBudget> get monthlyBudgets =>
+      List.unmodifiable(_budgets.values);
+  @override
   void saveBudget(MonthlyBudget budget) => _budgets[budget.key] = budget;
   @override
   UserProfile get user => _user;

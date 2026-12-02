@@ -17,6 +17,7 @@ import '../../business_logic/category_suggestion.dart';
 import '../../business_logic/profile_management.dart';
 import '../../business_logic/rule_based_recommendation.dart';
 import '../../business_logic/rule_based_risk_evaluator.dart';
+import '../../business_logic/savings_progress.dart';
 export '../../data/models/transaction.dart';
 export '../../data/models/category.dart';
 export '../../data/models/risk_alert.dart';
@@ -50,7 +51,9 @@ class ExpenseStore extends ChangeNotifier {
   final riskService = const RuleBasedRiskEvaluator();
   DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
   List<TransactionEntry> get entries => repository.transactions;
-  bool get hasSampleExpenses => entries.any((entry) => entry.isSample);
+  bool get hasSampleExpenses =>
+      entries.any((entry) => entry.isSample) ||
+      repository.monthlyBudgets.any((budget) => budget.isSample);
   bool get showSampleExpenseAction =>
       repository is SampleExpenseRepository &&
       (hasSampleExpenses || entries.every((entry) => entry.income));
@@ -96,9 +99,10 @@ class ExpenseStore extends ChangeNotifier {
   SavingPlan? get savingPlan => repository is SavingRepository
       ? (repository as SavingRepository).savingPlan
       : null;
-  double get plannedMonthlySavings => savingPlan?.forMonth(month) ?? 0;
-  double get monthlySavings =>
-      plannedMonthlySavings.clamp(0.0, balance > 0 ? balance : 0.0);
+  SavingsProgress get savingsProgress =>
+      SavingsProgress.calculate(repository, savingPlan, month);
+  double get plannedMonthlySavings => savingsProgress.plannedThisMonth;
+  double get monthlySavings => savingsProgress.reservedThisMonth;
   double get availableAfterSavings =>
       ((balance * 100).round() - (monthlySavings * 100).round()) / 100;
   Future<void> saveSavingGoal(

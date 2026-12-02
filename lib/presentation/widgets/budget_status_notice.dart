@@ -9,8 +9,10 @@ class BudgetStatusNotice extends StatelessWidget {
     super.key,
     required this.spent,
     required this.budget,
+    this.savingsExhausted = false,
   });
   final double spent, budget;
+  final bool savingsExhausted;
   @override
   Widget build(BuildContext context) {
     if (budget <= 0) {
@@ -49,7 +51,19 @@ class BudgetStatusNotice extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(text, style: TextStyle(color: color)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(text, style: TextStyle(color: color)),
+                if (savingsExhausted) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Your savings are empty. Spend wisely and pause non-essential purchases until you can rebuild your savings.',
+                    style: TextStyle(color: color, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ],
+            ),
           ),
         ],
       ),

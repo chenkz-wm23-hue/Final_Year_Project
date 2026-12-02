@@ -58,8 +58,8 @@ class _AppShellState extends State<AppShell> {
         title: Text(generate ? 'Generate sample data?' : 'Remove sample data?'),
         content: Text(
           generate
-              ? 'Add 27 sample expenses across the last 9 completed months, plus a sample salary in months without income. Use this history to try AI Predictive Analytics.'
-              : 'Remove generated salaries and expenses from your history and analytics.',
+              ? 'Add 9 months of sample history with under-budget and over-budget months. Record a monthly salary first so the sample history can use that amount.'
+              : 'Remove generated salaries, expenses and budgets from your history and analytics.',
         ),
         actions: [
           TextButton(

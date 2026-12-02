@@ -58,15 +58,10 @@ class SupabaseExpenseRepository
   @override
   Future<void> generateSampleExpenses() async {
     _checkSession();
-    final rows = await client
-        .rpc<List<dynamic>>('generate_sample_expenses')
+    await client
+        .rpc('generate_sample_expenses')
         .timeout(const Duration(seconds: 30));
-    _checkSession();
-    _entries = [
-      ..._entries.where((entry) => !entry.isSample),
-      ...rows.map((row) => _transaction(row as Map<String, dynamic>)),
-    ];
-    await refreshInsights();
+    await load();
   }
 
   @override
@@ -75,9 +70,7 @@ class SupabaseExpenseRepository
     await client
         .rpc('clear_sample_expenses')
         .timeout(const Duration(seconds: 30));
-    _checkSession();
-    _entries = _entries.where((entry) => !entry.isSample).toList();
-    await refreshInsights();
+    await load();
   }
 
   @override
@@ -121,6 +114,10 @@ class SupabaseExpenseRepository
             name: goal['name'] as String,
             target: (goal['target'] as num).toDouble(),
             monthlyAmount: (goal['monthly_amount'] as num).toDouble(),
+            startMonth: DateTime.tryParse(goal['start_month'] as String? ?? ''),
+            completedAt: DateTime.tryParse(
+              goal['completed_at'] as String? ?? '',
+            ),
             allocations: {
               for (final row in allocations)
                 DateTime.parse(row['month'] as String): (row['amount'] as num)
@@ -316,6 +313,7 @@ class SupabaseExpenseRepository
         year: month.year,
         month: month.month,
         amount: (r['amount'] as num).toDouble(),
+        isSample: r['is_sample'] == true,
       );
     }).toList();
     await refreshInsights();
@@ -421,6 +419,9 @@ class SupabaseExpenseRepository
   }
 
   @override
+  Iterable<MonthlyBudget> get monthlyBudgets => List.unmodifiable(_budgets);
+
+  @override
   Future<void> saveBudget(MonthlyBudget budget) async {
     _checkSession();
     final row = await client
@@ -437,6 +438,7 @@ class SupabaseExpenseRepository
       year: budget.year,
       month: budget.month,
       amount: (row['amount'] as num).toDouble(),
+      isSample: row['is_sample'] == true,
     );
     _budgets = [..._budgets.where((b) => b.key != saved.key), saved];
     await refreshInsights();

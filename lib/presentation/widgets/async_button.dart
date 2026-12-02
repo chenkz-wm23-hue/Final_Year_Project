@@ -10,7 +10,9 @@ String friendlyError(Object error) {
   if (error is AuthException) return error.message;
   if (error is PostgrestException) {
     if (error.code == 'P0001' &&
-        error.message == ExpenseValidationException.message) {
+        (error.message == ExpenseValidationException.message ||
+            error.message ==
+                'Add your monthly salary before generating sample data.')) {
       return error.message;
     }
     return 'Could not save your data. Please check your connection and try again.';

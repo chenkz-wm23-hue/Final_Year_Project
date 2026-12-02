@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:final_year_project/main.dart' as app;
+import 'package:final_year_project/business_logic/monthly_budget_savings.dart';
 import 'package:final_year_project/presentation/app_shell.dart';
 import 'package:final_year_project/presentation/screens/account_setup_screen.dart';
 import 'package:final_year_project/presentation/screens/dashboard_screen.dart';
@@ -116,14 +117,22 @@ void main() {
     check(tester, 'Saving goal editor');
     await tap(find.text('Cancel'));
     final history = find.text('Monthly savings history');
-    if (store.budget > 0) {
+    final budgetHistory = MonthlyBudgetSavings.forYear(
+      store.repository,
+      store.month.year,
+    );
+    if (budgetHistory.isNotEmpty) {
       await tester.scrollUntilVisible(
         history,
         220,
         scrollable: find.byType(Scrollable).first,
       );
       await tap(history);
-      expect(find.textContaining('Provisional savings:'), findsOneWidget);
+      final row = budgetHistory.first;
+      final label = row.overspent > 0
+          ? 'Over budget: ${money(row.overspent)}'
+          : '${row.closed ? 'Saved' : 'Provisional savings'}: ${money(row.saved)}';
+      expect(find.text(label), findsWidgets);
       check(tester, 'Budget savings history');
     }
     await nav('Expense');

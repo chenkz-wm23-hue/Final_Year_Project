@@ -6,6 +6,7 @@ import 'package:final_year_project/business_logic/receipt_duplicates.dart';
 import 'package:final_year_project/data/repositories/in_memory_expense_repository.dart';
 import 'package:final_year_project/presentation/state/expense_store.dart';
 import 'package:final_year_project/presentation/screens/receipt_viewer_screen.dart';
+import 'package:final_year_project/presentation/theme/app_theme.dart';
 import 'package:final_year_project/presentation/widgets/duplicate_receipt_dialog.dart';
 
 void main() {
@@ -98,36 +99,58 @@ void main() {
     expect(store.entries.last.receiptPath, 'test.png');
     expect(store.entries.last.merchant, 'KFC');
   });
-  testWidgets('duplicate dialog can cancel or explicitly continue', (
-    tester,
-  ) async {
-    bool? decision;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: TextButton(
-              onPressed: () async {
-                decision = await confirmDuplicateReceipt(context, [expense()]);
-              },
-              child: const Text('Check'),
+  testWidgets(
+    'duplicate dialog fits narrow screens and keeps both choices usable',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 568));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      const merchant = 'SEAFOOD PORRIDGE RESTAURANT TAIPING MATANG';
+      bool? decision;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(2)),
+            child: child!,
+          ),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () async {
+                  decision = await confirmDuplicateReceipt(context, [
+                    expense(merchant: merchant, amount: 229),
+                  ]);
+                },
+                child: const Text('Check'),
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.text('Check'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Go back'));
-    await tester.pumpAndSettle();
-    expect(decision, isFalse);
-    await tester.tap(find.text('Check'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Add anyway'));
-    await tester.pumpAndSettle();
-    expect(decision, isTrue);
-    expect(tester.takeException(), isNull);
-  });
+      );
+      await tester.tap(find.text('Check'));
+      await tester.pumpAndSettle();
+      expect(find.text('Possible duplicate receipt'), findsOneWidget);
+      expect(find.text('Existing expense'), findsOneWidget);
+      expect(find.text(merchant), findsOneWidget);
+      expect(find.text('RM 229.00'), findsOneWidget);
+      expect(find.text('13/11/2026'), findsOneWidget);
+      await tester.tap(find.text('Go back'));
+      await tester.pumpAndSettle();
+      expect(decision, isFalse);
+      await tester.tap(find.text('Check'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add anyway'));
+      await tester.pumpAndSettle();
+      expect(decision, isTrue);
+      await tester.tap(find.text('Check'));
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(decision, isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
   testWidgets(
     'saved receipt opens as an image; missing receipt gives retry guidance',
     (tester) async {

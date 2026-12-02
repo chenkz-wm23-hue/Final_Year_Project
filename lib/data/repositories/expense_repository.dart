@@ -13,6 +13,7 @@ abstract class ExpenseRepository {
   FutureOr<void> deleteTransaction(int id);
   int nextTransactionId();
   MonthlyBudget? budgetFor(DateTime month);
+  Iterable<MonthlyBudget> get monthlyBudgets;
   FutureOr<void> saveBudget(MonthlyBudget budget);
   UserProfile get user;
   FutureOr<void> saveUser(UserProfile profile);
